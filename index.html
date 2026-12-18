@@ -68,10 +68,31 @@
       border-right: 3px solid #059669;
     }
     .accent-blue .tab-active {
-      background-color: rgba(59, 130, 246, 0.14);
-      color: #3b82f6;
-      border-right: 3px solid #3b82f6;
+      background-color: rgba(37, 99, 235, 0.14);
+      color: #2563eb;
+      border-right: 3px solid #2563eb;
     }
+    .accent-purple .tab-active {
+      background-color: rgba(124, 58, 237, 0.14);
+      color: #7c3aed;
+      border-right: 3px solid #7c3aed;
+    }
+    .accent-amber .tab-active {
+      background-color: rgba(245, 158, 11, 0.14);
+      color: #d97706;
+      border-right: 3px solid #d97706;
+    }
+    .accent-rose .tab-active {
+      background-color: rgba(225, 29, 72, 0.14);
+      color: #e11d48;
+      border-right: 3px solid #e11d48;
+    }
+    .accent-teal .tab-active {
+      background-color: rgba(13, 148, 136, 0.14);
+      color: #0d9488;
+      border-right: 3px solid #0d9488;
+    }
+    .matrix-scroll::-webkit-scrollbar { height: 4px; }
   </style>
 </head>
 <body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen transition-colors duration-200">
@@ -180,7 +201,7 @@
             <i id="theme-icon-desktop" data-lucide="sun" class="w-4 h-4 text-amber-400"></i>
             <span id="theme-label-desktop">الوضع الفاتح</span>
           </button>
-          <button onclick="toggleAccent()" title="تبديل اللون الأساسي (أخضر / أزرق)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition flex items-center gap-1.5">
+          <button onclick="openColorPickerModal()" title="اختيار ألوان التطبيق" class="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition flex items-center gap-1.5">
             <span id="accent-dot" class="w-3 h-3 rounded-full bg-emerald-500"></span>
             <span class="font-latin">Accent</span>
           </button>
@@ -203,8 +224,14 @@
           <div class="text-[11px] text-emerald-600 dark:text-emerald-400 font-latin">Welcome, Youssef</div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button onclick="toggleTheme()" class="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+      <div class="flex items-center gap-1.5">
+        <button onclick="openColorPickerModal()" title="الألوان والمظهر" class="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+          <span class="text-sm leading-none">🎨</span>
+        </button>
+        <button onclick="sendLockScreenTasksNotification()" title="إرسال مهام اليوم كإشعار" class="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleTheme()" title="الوضع الفاتح / الداكن" class="p-2 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
           <i id="theme-icon-mobile" data-lucide="sun" class="w-4 h-4"></i>
         </button>
         <button onclick="switchView('settings')" class="w-8 h-8 rounded-full overflow-hidden bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
@@ -690,11 +717,12 @@
       } else {
         html.classList.remove('dark');
       }
-      if (state.profile.accent === 'blue') {
-        document.body.classList.add('accent-blue');
-      } else {
-        document.body.classList.remove('accent-blue');
+      ['accent-blue', 'accent-purple', 'accent-amber', 'accent-rose', 'accent-teal'].forEach(c => document.body.classList.remove(c));
+      if (state.profile.accent && state.profile.accent !== 'emerald') {
+        document.body.classList.add('accent-' + state.profile.accent);
       }
+      const pHex = (ACCENT_PALETTES[state.profile.accent] || ACCENT_PALETTES.emerald).hex;
+      document.documentElement.style.setProperty('--accent', pHex);
 
       const iconDesktop = document.getElementById('theme-icon-desktop');
       const labelDesktop = document.getElementById('theme-label-desktop');
@@ -711,7 +739,8 @@
         iconMobile.setAttribute('data-lucide', state.profile.theme === 'dark' ? 'sun' : 'moon');
       }
       if (accentDot) {
-        accentDot.className = `w-3 h-3 rounded-full ${state.profile.accent === 'blue' ? 'bg-blue-500' : 'bg-emerald-500'}`;
+        const pal = ACCENT_PALETTES[state.profile.accent] || ACCENT_PALETTES.emerald;
+        accentDot.className = `w-3 h-3 rounded-full ${pal.dot}`;
       }
 
       updateAvatarUI();
@@ -744,23 +773,223 @@
       renderCurrentView();
     }
 
-    function toggleAccent() {
-      state.profile.accent = state.profile.accent === 'emerald' ? 'blue' : 'emerald';
+    const ACCENT_PALETTES = {
+      emerald: {
+        name: 'أخضر زمردي',
+        swatch: 'bg-emerald-500',
+        dot: 'bg-emerald-500',
+        bg: 'bg-emerald-600 hover:bg-emerald-700',
+        text: 'text-emerald-600 dark:text-emerald-400',
+        soft: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+        bar: 'bg-emerald-500',
+        gradient: 'from-emerald-600 to-teal-500',
+        hex: '#10b981'
+      },
+      blue: {
+        name: 'أزرق ملكي',
+        swatch: 'bg-blue-600',
+        dot: 'bg-blue-600',
+        bg: 'bg-blue-600 hover:bg-blue-700',
+        text: 'text-blue-600 dark:text-blue-400',
+        soft: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
+        bar: 'bg-blue-600',
+        gradient: 'from-blue-700 to-blue-500',
+        hex: '#2563eb'
+      },
+      purple: {
+        name: 'بنفسجي أنيق',
+        swatch: 'bg-purple-600',
+        dot: 'bg-purple-600',
+        bg: 'bg-purple-600 hover:bg-purple-700',
+        text: 'text-purple-600 dark:text-purple-400',
+        soft: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30',
+        bar: 'bg-purple-600',
+        gradient: 'from-purple-700 to-indigo-500',
+        hex: '#7c3aed'
+      },
+      amber: {
+        name: 'برتقالي دافئ',
+        swatch: 'bg-amber-500',
+        dot: 'bg-amber-500',
+        bg: 'bg-amber-500 hover:bg-amber-600',
+        text: 'text-amber-600 dark:text-amber-400',
+        soft: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+        bar: 'bg-amber-500',
+        gradient: 'from-amber-600 to-orange-500',
+        hex: '#f59e0b'
+      },
+      rose: {
+        name: 'وردي عصري',
+        swatch: 'bg-rose-600',
+        dot: 'bg-rose-600',
+        bg: 'bg-rose-600 hover:bg-rose-700',
+        text: 'text-rose-600 dark:text-rose-400',
+        soft: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
+        bar: 'bg-rose-600',
+        gradient: 'from-rose-600 to-pink-500',
+        hex: '#e11d48'
+      },
+      teal: {
+        name: 'تركواز هادئ',
+        swatch: 'bg-teal-600',
+        dot: 'bg-teal-600',
+        bg: 'bg-teal-600 hover:bg-teal-700',
+        text: 'text-teal-600 dark:text-teal-400',
+        soft: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30',
+        bar: 'bg-teal-600',
+        gradient: 'from-teal-600 to-cyan-500',
+        hex: '#0d9488'
+      }
+    };
+
+    let dashMatrixMode = 'week'; // 'week' | 'month'
+    let showCompletedDashTasks = true;
+
+    function setAccentColor(colorKey) {
+      if (!ACCENT_PALETTES[colorKey]) return;
+      state.profile.accent = colorKey;
       saveState();
       applyTheme();
       renderCurrentView();
-      showToast(state.profile.accent === 'blue' ? 'تم التبديل إلى اللون الأزرق' : 'تم التبديل إلى اللون الأخضر');
+      closeModal();
+      showToast('تم تغيير اللون إلى ' + ACCENT_PALETTES[colorKey].name + ' 🎨');
+    }
+
+    function toggleAccent() {
+      const keys = Object.keys(ACCENT_PALETTES);
+      const next = keys[(keys.indexOf(state.profile.accent) + 1) % keys.length];
+      setAccentColor(next);
+    }
+
+    function openColorPickerModal() {
+      const current = state.profile.accent || 'emerald';
+      const isDark = state.profile.theme === 'dark';
+      openModal(`
+        <div class="p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold">🎨 ألوان ومظهر التطبيق</h3>
+            <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            ${Object.entries(ACCENT_PALETTES).map(([key, pal]) => `
+              <button onclick="setAccentColor('${key}')" class="p-3 rounded-xl border-2 transition flex items-center gap-2.5 ${current === key ? 'border-zinc-900 dark:border-white bg-zinc-100 dark:bg-zinc-800' : 'border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'}">
+                <span class="w-6 h-6 rounded-full ${pal.swatch} shrink-0 shadow-sm flex items-center justify-center text-white text-xs font-bold">${current === key ? '✓' : ''}</span>
+                <span class="text-xs font-bold">${pal.name}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+            <span class="text-xs font-bold text-zinc-600 dark:text-zinc-300">الوضع الحالي: ${isDark ? 'داكن 🌙' : 'فاتح ☀️'}</span>
+            <button onclick="toggleTheme(); openColorPickerModal();" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 transition">
+              التبديل إلى ${isDark ? 'الفاتح ☀️' : 'الداكن 🌙'}
+            </button>
+          </div>
+        </div>
+      `);
     }
 
     function accentClasses() {
-      const isBlue = state.profile.accent === 'blue';
-      return {
-        bg: isBlue ? 'bg-blue-600 hover:bg-blue-700' : 'bg-emerald-600 hover:bg-emerald-700',
-        text: isBlue ? 'text-blue-500 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400',
-        soft: isBlue ? 'bg-blue-500/15 text-blue-500 border-blue-500/30' : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
-        bar: isBlue ? 'bg-blue-500' : 'bg-emerald-500',
-        hex: isBlue ? '#3b82f6' : '#10b981'
-      };
+      return ACCENT_PALETTES[state.profile.accent] || ACCENT_PALETTES.emerald;
+    }
+
+    function getItemEmoji(text, category) {
+      const s = String(text || '').toLowerCase();
+      if (s.includes('قرآن') || s.includes('قران') || s.includes('ورد')) return '📖';
+      if (s.includes('صلا') || s.includes('صلى') || s.includes('مسجد') || s.includes('فجر') || s.includes('وتر')) return '🕌';
+      if (s.includes('أذكار') || s.includes('اذكار') || s.includes('تسبيح') || s.includes('دعاء')) return '🤲';
+      if (s.includes('مشي')) return '🚶';
+      if (s.includes('رياض') || s.includes('جيم') || s.includes('تمرين')) return '🏋️';
+      if (s.includes('ماء') || s.includes('مياه') || s.includes('شرب')) return '💧';
+      if (s.includes('قراء') || s.includes('كتاب')) return '📚';
+      if (s.includes('تخطيط') || s.includes('نوتي') || s.includes('تلخيص') || s.includes('ملاحظ')) return '📝';
+      if (s.includes('إنجليز') || s.includes('انجليز') || s.includes('english')) return '🌍';
+      if (s.includes('ميكانيك') || s.includes('فيزياء') || s.includes('رياضيات') || s.includes('حل') || s.includes('مسائل')) return '📐';
+      if (s.includes('مذاكر') || s.includes('دراس') || s.includes('مراجع')) return '🎓';
+      if (s.includes('استيقاظ') || s.includes('نوم') || s.includes('صحى')) return '⏰';
+      if (s.includes('هاتف') || s.includes('موبايل') || s.includes('سوشيال')) return '📵';
+      if (s.includes('كاد') || s.includes('autocad') || s.includes('رسم')) return '📏';
+      if (s.includes('مهار') || s.includes('كورس') || s.includes('تعلم')) return '🚀';
+      if (s.includes('مشروع') || s.includes('شغل') || s.includes('عمل')) return '💼';
+      if (category === 'دينية') return '🌙';
+      if (category === 'دراسية') return '📚';
+      if (category === 'صحية') return '💪';
+      if (category === 'تطوير المهارات') return '🌱';
+      if (category === 'تنظيم الحياة') return '🎯';
+      return '✅';
+    }
+
+    function setDashMatrixMode(mode) {
+      dashMatrixMode = mode;
+      renderDashboard();
+    }
+
+    function cycleHabitStatus(dateStr, habitId) {
+      const log = getHabitLog(dateStr, habitId);
+      const next = log.status === 'done' ? 'missed' : (log.status === 'missed' ? 'unrecorded' : 'done');
+      setHabitStatus(dateStr, habitId, next);
+    }
+
+    function toggleTaskCheck(taskId) {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      if (t.status === 'completed') {
+        t.status = 'not_started';
+        t.completedAt = null;
+        showToast('تم إرجاع المهمة لقائمة اليوم');
+      } else {
+        t.status = 'completed';
+        t.completedAt = toDateStr(new Date());
+        playChime();
+        showToast('أحسنت! تم إنجاز المهمة ✓');
+      }
+      saveState();
+      renderCurrentView();
+    }
+
+    function startFocusForTask(taskId) {
+      timerState.targetType = 'task';
+      timerState.targetId = taskId;
+      if (!timerState.running) timerState.remainingSec = timerState.durationMin * 60;
+      switchView('focus');
+      showToast('تم ربط المهمة بمؤقت التركيز ⏱️');
+    }
+
+    function exportTaskToCalendar(taskId) {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      const dateParts = (t.date || toDateStr(new Date())).split('-');
+      const timeParts = (t.time || '09:00').split(':');
+      const start = new Date(+dateParts[0], +dateParts[1] - 1, +dateParts[2], +timeParts[0], +timeParts[1]);
+      const durMin = Number(t.estimatedMin) || 30;
+      const end = new Date(start.getTime() + durMin * 60000);
+      const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//MY LIFE YOUSSEF//AR',
+        'BEGIN:VEVENT',
+        'UID:' + t.id + '@mylife-youssef',
+        'DTSTAMP:' + fmt(new Date()),
+        'DTSTART:' + fmt(start),
+        'DTEND:' + fmt(end),
+        'SUMMARY:' + (t.title || 'مهمة'),
+        'DESCRIPTION:' + ((t.description || '') + (t.goalOrSubject ? ' | ' + t.goalOrSubject : '')).replace(/\n/g, ' '),
+        'BEGIN:VALARM',
+        'TRIGGER:-PT5M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:تذكير: ' + (t.title || 'مهمة'),
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'task-' + (t.date || 'today') + '.ics';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم حفظ تذكير التقويم 📅 افتحه لإضافته للمنبه');
     }
 
     // =========================================================
@@ -983,11 +1212,26 @@
       const todayStr = toDateStr(today);
       const dayHabits = getDayHabitStats(today);
 
-      const todayTasks = state.tasks.filter(t => t.date === todayStr);
-      const completedTodayTasks = todayTasks.filter(t => t.status === 'completed').length;
-      const remainingTodayTasks = todayTasks.filter(t => t.status !== 'completed').length;
+      const hour = today.getHours();
+      const timeGreeting = hour < 12 ? 'صباح الخير' : (hour < 18 ? 'نهارك سعيد' : 'مساء الخير');
+      const timeEmoji = hour < 12 ? '☀️' : (hour < 18 ? '🌤️' : '🌙');
 
-      const totalItems = todayTasks.length + dayHabits.total;
+      const minsLeftToday = Math.max(0, (24 * 60) - (hour * 60 + today.getMinutes()));
+      const hrsLeft = Math.floor(minsLeftToday / 60);
+      const mLeft = minsLeftToday % 60;
+
+      // Today's tasks first (plus overdue incomplete tasks so nothing gets missed)
+      const todayTasksAll = state.tasks
+        .filter(t => t.date === todayStr || (t.date < todayStr && t.status !== 'completed'))
+        .sort((a, b) => {
+          if ((a.status === 'completed') !== (b.status === 'completed')) return a.status === 'completed' ? 1 : -1;
+          return (a.time || '23:59').localeCompare(b.time || '23:59');
+        });
+      const visibleDashTasks = showCompletedDashTasks ? todayTasksAll : todayTasksAll.filter(t => t.status !== 'completed');
+      const completedTodayTasks = todayTasksAll.filter(t => t.status === 'completed').length;
+      const remainingTodayTasks = todayTasksAll.filter(t => t.status !== 'completed').length;
+
+      const totalItems = todayTasksAll.length + dayHabits.total;
       const totalDoneItems = completedTodayTasks + dayHabits.done;
       const dailyPct = totalItems > 0 ? Math.round((totalDoneItems / totalItems) * 100) : 0;
 
@@ -1000,246 +1244,303 @@
         return sum + Object.values(day).filter(l => l.status === 'done').length;
       }, 0);
 
-      const upcomingTasks = state.tasks
-        .filter(t => t.status !== 'completed' && t.date >= todayStr)
-        .sort((a, b) => (a.date + (a.time || '23:59')).localeCompare(b.date + (b.time || '23:59')))
-        .slice(0, 5);
-
-      const weekStats = getWeekStats(getWeekStartSaturday(today));
+      const weekStart = getWeekStartSaturday(today);
+      const weekStats = getWeekStats(weekStart);
       const monthStats = getMonthReportData(today.getFullYear(), today.getMonth());
+      const activeHabits = state.habits.filter(h => h.active && !h.isTemporary);
+
+      // Build matrix dates for week or month
+      const matrixDates = dashMatrixMode === 'week'
+        ? weekStats.dates
+        : Array.from({ length: new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() }, (_, idx) => new Date(today.getFullYear(), today.getMonth(), idx + 1));
 
       const html = `
-        <div class="space-y-6">
-          <!-- Welcome Header -->
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
-            <div>
-              <div class="text-xs font-semibold uppercase tracking-wider ${acc.text} font-latin">${escapeHtml(state.profile.greeting)}</div>
-              <h1 class="text-2xl sm:text-3xl font-extrabold text-zinc-900 dark:text-white mt-0.5">أهلاً بك يا ${escapeHtml(state.profile.name)} 👋</h1>
-              <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1 flex items-center gap-2">
-                <i data-lucide="calendar" class="w-4 h-4"></i>
-                <span>${formatArabicDate(today)}</span>
-              </p>
+        <div class="space-y-4">
+          <!-- 1. Compact Colorful Greeting Banner (Matches Reference) -->
+          <div class="bg-gradient-to-l ${acc.gradient} text-white rounded-2xl px-4 py-3.5 shadow-md flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-2xl shrink-0">${timeEmoji}</span>
+              <div class="min-w-0">
+                <div class="text-base sm:text-lg font-extrabold truncate">${timeGreeting}، ${escapeHtml((state.profile.name || 'يوسف').split(' ')[0])} 👋</div>
+                <div class="text-[11px] text-white/85 truncate">الاستمرارية أهم من المثالية • ${formatArabicDate(today)}</div>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2.5">
-              <button onclick="openTaskModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white ${acc.bg} flex items-center gap-2 transition shadow-sm">
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>مهمة جديدة</span>
-              </button>
-              <button onclick="switchView('habits')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 flex items-center gap-2 transition">
-                <i data-lucide="calendar-check" class="w-4 h-4"></i>
-                <span>جدول الأسبوع</span>
-              </button>
-              <button onclick="generateTasksWallpaper()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 flex items-center gap-2 transition">
-                <i data-lucide="image" class="w-4 h-4 text-emerald-500"></i>
-                <span>صورة لخلفية الهاتف</span>
-              </button>
-              <button onclick="sendLockScreenTasksNotification()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 flex items-center gap-2 transition">
-                <i data-lucide="bell-ring" class="w-4 h-4 text-blue-500"></i>
-                <span>مهام اليوم على شاشة القفل</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openColorPickerModal()" title="تغيير الألوان" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 flex items-center justify-center transition text-base">🎨</button>
+              <button onclick="sendLockScreenTasksNotification()" title="إشعار شاشة القفل" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 flex items-center justify-center transition">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-white"></i>
               </button>
             </div>
           </div>
 
-          <!-- Prayer Times & Notifications Bar -->
+          <!-- 2. Remaining Time Today Strip -->
+          <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl px-4 py-3 flex items-center justify-between shadow-sm">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">⏳</span>
+              <div>
+                <div class="text-sm font-extrabold text-zinc-900 dark:text-white">الوقت المتبقي اليوم</div>
+                <div class="text-[11px] text-zinc-500">${remainingTodayTasks} مهام متبقية • إنجاز اليوم ${dailyPct}%</div>
+              </div>
+            </div>
+            <div class="text-sm font-extrabold ${acc.text} whitespace-nowrap">${hrsLeft} س ${mLeft} د</div>
+          </div>
+
+          <!-- 3. RIGHT IN YOUR FACE: قائمة المهام اليومية -->
+          <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl ${acc.soft} border flex items-center justify-center text-lg">🎯</span>
+                <div>
+                  <h2 class="text-base font-extrabold text-zinc-900 dark:text-white leading-tight">مهام اليوم</h2>
+                  <p class="text-[11px] text-zinc-500">${completedTodayTasks} من ${todayTasksAll.length} مكتملة اليوم</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${completedTodayTasks > 0 ? `<button onclick="showCompletedDashTasks=!showCompletedDashTasks; renderDashboard();" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">${showCompletedDashTasks ? 'إخفاء المكتمل' : 'إظهار المكتمل'}</button>` : ''}
+                <button onclick="openTaskModal()" title="إضافة مهمة جديدة" class="w-9 h-9 rounded-full text-white ${acc.bg} flex items-center justify-center shadow-md text-xl font-bold leading-none">+</button>
+              </div>
+            </div>
+
+            <div class="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+              ${visibleDashTasks.length === 0 ? `
+                <div class="text-center py-6 text-sm text-zinc-500">
+                  <div class="text-2xl mb-1">✨</div>
+                  ${todayTasksAll.length === 0 ? 'مفيش مهام لليوم لسه — اضغط <strong>+</strong> عشان تضيف أول مهمة!' : 'أنجزت كل مهام اليوم بنجاح 🎉'}
+                </div>
+              ` : visibleDashTasks.map(t => {
+                const isDone = t.status === 'completed';
+                const emoji = t.emoji || getItemEmoji(t.title + ' ' + (t.goalOrSubject || ''), t.category);
+                return `
+                  <div class="flex items-center justify-between gap-2.5 py-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span class="text-xl shrink-0">${emoji}</span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold truncate ${isDone ? 'line-through text-zinc-400 dark:text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}">${escapeHtml(t.title)}</div>
+                        <div class="text-[11px] text-zinc-500 flex items-center gap-1.5 mt-0.5 truncate">
+                          <span>${t.date < todayStr ? 'متأخرة' : 'اليوم'}${t.time ? ' • ' + t.time : ''}</span>
+                          ${t.goalOrSubject ? `<span class="px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-[10px]">${escapeHtml(t.goalOrSubject)}</span>` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      ${!isDone ? `<button onclick="startFocusForTask('${t.id}')" title="تشغيل مؤقت التركيز" class="w-8 h-8 rounded-full border-2 border-emerald-500/40 text-emerald-500 hover:bg-emerald-500 hover:text-white flex items-center justify-center transition"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>` : ''}
+                      ${!isDone ? `<button onclick="exportTaskToCalendar('${t.id}')" title="إضافة لمنبه التقويم" class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-xs transition">📅</button>` : ''}
+                      <button onclick="toggleTaskCheck('${t.id}')" title="${isDone ? 'إلغاء الإنجاز' : 'تم الإنجاز'}" class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold transition ${isDone ? 'bg-emerald-500 text-white shadow-sm' : 'border-2 border-zinc-300 dark:border-zinc-600 text-transparent hover:border-emerald-500'}">✓</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px]">
+              <button onclick="switchView('tasks')" class="${acc.text} font-bold hover:underline">عرض كل المهام والأرشيف ←</button>
+              <span class="text-zinc-400">اضغط المربع للتعليم ✓</span>
+            </div>
+          </div>
+
+          <!-- 4. العادات اليومية (Clean Emoji List) -->
+          <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-lg">🌱</span>
+                <div>
+                  <h2 class="text-base font-extrabold text-zinc-900 dark:text-white leading-tight">العادات اليومية</h2>
+                  <p class="text-[11px] text-zinc-500">${dayHabits.done} من ${dayHabits.total} مكتملة اليوم (${dayHabits.pct}%)</p>
+                </div>
+              </div>
+              <button onclick="openHabitModal()" title="إضافة عادة جديدة" class="w-8 h-8 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center text-lg font-bold">+</button>
+            </div>
+            <div class="divide-y divide-zinc-100 dark:divide-zinc-800/70 max-h-96 overflow-y-auto">
+              ${dayHabits.scheduled.length === 0 ? `
+                <div class="text-center py-6 text-sm text-zinc-500">لا توجد عادات مجدولة لليوم.</div>
+              ` : dayHabits.scheduled.map(h => {
+                const log = getHabitLog(todayStr, h.id);
+                const emoji = h.emoji || getItemEmoji(h.name, h.category);
+                return `
+                  <div class="flex items-center justify-between gap-2.5 py-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span class="text-xl shrink-0">${emoji}</span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold truncate ${log.status === 'done' ? 'line-through text-zinc-400 dark:text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}">${escapeHtml(h.name)}</div>
+                        <div class="text-[11px] text-zinc-500">${escapeHtml(h.category)}${log.timerMin > 0 ? ' • ' + log.timerMin + ' د' : ''}</div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button onclick="setHabitStatus('${todayStr}', '${h.id}', '${log.status === 'done' ? 'unrecorded' : 'done'}')" title="صح - تم" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold transition ${log.status === 'done' ? 'bg-emerald-500 text-white shadow-sm' : 'border-2 border-zinc-300 dark:border-zinc-600 text-zinc-400 hover:border-emerald-500'}">✓</button>
+                      <button onclick="setHabitStatus('${todayStr}', '${h.id}', '${log.status === 'missed' ? 'unrecorded' : 'missed'}')" title="غلط - لم يتم" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold transition ${log.status === 'missed' ? 'bg-rose-500 text-white shadow-sm' : 'border-2 border-zinc-300 dark:border-zinc-600 text-zinc-400 hover:border-rose-500'}">✗</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 5. مصفوفة الأسبوع / مصفوفة الشهر (Single Glance ✓ / ✗ Grid) -->
+          <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-lg">📊</span>
+                <div>
+                  <h2 class="text-base font-extrabold text-zinc-900 dark:text-white leading-tight">${dashMatrixMode === 'week' ? 'مصفوفة الأسبوع' : 'مصفوفة الشهر (' + ARABIC_MONTHS[today.getMonth()] + ')'}</h2>
+                  <p class="text-[11px] text-zinc-500">نظرة سريعة على استمراريتك — اضغط أي دائرة للتبديل (✓ / ✗)</p>
+                </div>
+              </div>
+              <div class="flex items-center bg-zinc-100 dark:bg-zinc-800 rounded-xl p-1 gap-1">
+                <button onclick="setDashMatrixMode('week')" class="px-3 py-1 rounded-lg text-[11px] font-bold transition ${dashMatrixMode === 'week' ? acc.bg + ' text-white shadow-sm' : 'text-zinc-600 dark:text-zinc-300'}">الأسبوع</button>
+                <button onclick="setDashMatrixMode('month')" class="px-3 py-1 rounded-lg text-[11px] font-bold transition ${dashMatrixMode === 'month' ? acc.bg + ' text-white shadow-sm' : 'text-zinc-600 dark:text-zinc-300'}">الشهر</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto matrix-scroll pb-1">
+              <table class="w-full text-right border-collapse">
+                <thead>
+                  <tr class="text-[10px] text-zinc-500">
+                    <th class="py-1.5 pl-2 font-bold whitespace-nowrap sticky right-0 bg-white dark:bg-zinc-900 z-10 min-w-[115px]">العادة</th>
+                    ${matrixDates.map(d => {
+                      const dStr = toDateStr(d);
+                      const isToday = dStr === todayStr;
+                      const dayIdx = (d.getDay() + 1) % 7; // Sat=0
+                      const label = dashMatrixMode === 'week' ? WEEK_DAYS[dayIdx].short.slice(0, 3) : '';
+                      return `<th class="px-1 py-1 text-center font-bold whitespace-nowrap ${isToday ? acc.text : ''}">
+                        ${label ? `<div class="text-[9px] opacity-80">${label}</div>` : ''}
+                        <div class="text-[11px] ${isToday ? 'underline' : ''}">${d.getDate()}</div>
+                      </th>`;
+                    }).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/60">
+                  ${activeHabits.map(h => {
+                    const emoji = h.emoji || getItemEmoji(h.name, h.category);
+                    return `
+                      <tr>
+                        <td class="py-2 pl-2 text-[12px] font-bold text-zinc-800 dark:text-zinc-200 whitespace-nowrap sticky right-0 bg-white dark:bg-zinc-900 z-10 max-w-[130px] truncate">
+                          <span class="ml-1">${emoji}</span>${escapeHtml(h.name)}
+                        </td>
+                        ${matrixDates.map(d => {
+                          const dStr = toDateStr(d);
+                          const log = getHabitLog(dStr, h.id);
+                          const isFuture = dStr > todayStr;
+                          const btnCls = log.status === 'done'
+                            ? 'bg-emerald-500 text-white border-emerald-500'
+                            : log.status === 'missed'
+                              ? 'bg-rose-500 text-white border-rose-500'
+                              : isFuture
+                                ? 'border-zinc-200 dark:border-zinc-700 text-transparent'
+                                : 'border-zinc-300 dark:border-zinc-600 text-zinc-400';
+                          const sym = log.status === 'done' ? '✓' : (log.status === 'missed' ? '✗' : (isFuture ? '' : '–'));
+                          return `<td class="px-0.5 py-1.5 text-center">
+                            <button onclick="cycleHabitStatus('${dStr}', '${h.id}')" class="w-6 h-6 mx-auto rounded-full border-2 flex items-center justify-center text-[11px] font-extrabold transition ${btnCls}">${sym}</button>
+                          </td>`;
+                        }).join('')}
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px]">
+              <div class="flex items-center gap-3 text-zinc-500">
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> صح</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> غلط</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full border-2 border-zinc-300 dark:border-zinc-600 inline-block"></span> لم يُسجل</span>
+              </div>
+              <button onclick="switchView('archive')" class="${acc.text} font-bold hover:underline">الأرشيف الكامل ←</button>
+            </div>
+          </div>
+
+          <!-- 6. Prayer Times & Notifications Bar -->
           ${(() => {
             const nextP = getNextPrayerInfo();
             return `
-              <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl ${acc.soft} border flex items-center justify-center shrink-0">
-                    <i data-lucide="moon-star" class="w-5 h-5"></i>
-                  </div>
+                  <div class="w-10 h-10 rounded-xl ${acc.soft} border flex items-center justify-center shrink-0 text-lg">🕌</div>
                   <div>
                     <div class="text-xs text-zinc-500">الصلاة القادمة: <strong class="text-zinc-900 dark:text-white">${nextP.name} (${nextP.time})</strong></div>
                     <div class="text-[11px] text-zinc-500 mt-0.5">ورد القرآن: ${state.notifications.quranTime} • التنبيهات: ${state.notifications.enabled ? 'مفعلة ✓' : 'غير مفعلة'}</div>
                   </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
                   ${nextP.prayers.map(p => `
-                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${p.id === nextP.id ? acc.soft + ' border' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">${p.name} ${p.time}</span>
+                    <span class="px-2 py-1 rounded-lg text-[11px] font-semibold ${p.id === nextP.id ? acc.soft + ' border' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'}">${p.name} ${p.time}</span>
                   `).join('')}
-                  ${!state.notifications.enabled ? `<button onclick="requestNotificationPermission()" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white ${acc.bg}">تفعيل الإشعارات</button>` : ''}
+                  <button onclick="requestNotificationPermission()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white ${acc.bg}">${state.notifications.enabled ? 'تجديد إذن الإشعارات' : 'تفعيل الإشعارات'}</button>
+                  <button onclick="generateTasksWallpaper()" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">🖼️ خلفية المهام</button>
                 </div>
               </div>
             `;
           })()}
 
-          <!-- KPI Cards Row -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
-              <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                <span>نسبة الإنجاز اليومية</span>
-                <i data-lucide="activity" class="w-4 h-4 ${acc.text}"></i>
-              </div>
-              <div class="text-2xl font-extrabold mt-2">${dailyPct}%</div>
-              <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 mt-2.5 overflow-hidden">
+          <!-- 7. Compact KPI Cards Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+              <div class="text-[11px] text-zinc-500">نسبة الإنجاز اليوم</div>
+              <div class="text-xl font-extrabold mt-1">${dailyPct}%</div>
+              <div class="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 mt-2 overflow-hidden">
                 <div class="h-full ${acc.bar} rounded-full transition-all" style="width: ${dailyPct}%"></div>
               </div>
-              <div class="text-[11px] text-zinc-500 mt-1.5">${totalDoneItems} من أصل ${totalItems} عنصر اليوم</div>
             </div>
-
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
-              <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                <span>مهام اليوم</span>
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-blue-500"></i>
-              </div>
-              <div class="text-2xl font-extrabold mt-2">${completedTodayTasks} <span class="text-sm font-medium text-zinc-400">/ ${todayTasks.length}</span></div>
-              <div class="text-[11px] text-zinc-500 mt-2">مكتملة: ${completedTodayTasks} • متبقية: ${remainingTodayTasks}</div>
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+              <div class="text-[11px] text-zinc-500">مهام اليوم</div>
+              <div class="text-xl font-extrabold mt-1">${completedTodayTasks} <span class="text-xs font-medium text-zinc-400">/ ${todayTasksAll.length}</span></div>
+              <div class="text-[10px] text-zinc-500 mt-1">متبقية: ${remainingTodayTasks}</div>
             </div>
-
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
-              <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                <span>ساعات الإنتاجية اليوم</span>
-                <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
-              </div>
-              <div class="text-2xl font-extrabold mt-2 font-latin">${prodHours} <span class="text-sm font-normal text-zinc-400">hrs</span></div>
-              <div class="text-[11px] text-zinc-500 mt-2">${prodMin} دقيقة مسجلة اليوم</div>
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+              <div class="text-[11px] text-zinc-500">ساعات الإنتاجية</div>
+              <div class="text-xl font-extrabold mt-1 font-latin">${prodHours} <span class="text-xs font-normal text-zinc-400">hrs</span></div>
+              <div class="text-[10px] text-zinc-500 mt-1">${prodMin} دقيقة اليوم</div>
             </div>
-
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
-              <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                <span>أطول سلسلة عادات</span>
-                <i data-lucide="flame" class="w-4 h-4 text-rose-500"></i>
-              </div>
-              <div class="text-2xl font-extrabold mt-2">${longestStreak} <span class="text-sm font-medium text-zinc-400">يوم</span></div>
-              <div class="text-[11px] text-zinc-500 mt-2">إجمالي الإنجازات: ${allDoneHabits} عادة • ${allCompletedTasks} مهمة</div>
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5">
+              <div class="text-[11px] text-zinc-500">أطول سلسلة</div>
+              <div class="text-xl font-extrabold mt-1">${longestStreak} <span class="text-xs font-medium text-zinc-400">يوم</span></div>
+              <div class="text-[10px] text-zinc-500 mt-1">إجمالي: ${allDoneHabits} عادة • ${allCompletedTasks} مهمة</div>
             </div>
           </div>
 
-          <!-- Main Grid: Today's Habits + Focus Timer & Clean Days -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 flex flex-col">
-              <div class="flex items-center justify-between mb-4">
-                <div>
-                  <h2 class="text-base font-bold">عادات اليوم</h2>
-                  <p class="text-xs text-zinc-500 dark:text-zinc-400">سجل إنجازك اليومي بنقرة واحدة (✓ أنجزت / ✗ لم أنجز / — لم أسجل)</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${acc.soft} border">${dayHabits.done}/${dayHabits.total} (${dayHabits.pct}%)</span>
+          <!-- 8. Focus Timer + Clean Days + Weekly Chart -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm font-bold flex items-center gap-1.5"><span>⏱️</span><span>مؤقت التركيز</span></h2>
+                <button onclick="switchView('focus')" class="text-[11px] ${acc.text} font-bold hover:underline">عرض كامل</button>
               </div>
-              <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
-                ${dayHabits.scheduled.length === 0 ? `
-                  <div class="text-center py-8 text-sm text-zinc-500">لا توجد عادات مجدولة لليوم.</div>
-                ` : dayHabits.scheduled.map(h => {
-                  const log = getHabitLog(todayStr, h.id);
+              <div class="text-center py-2.5 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                <div id="dash-timer-display" class="text-3xl font-extrabold font-latin tracking-wider">${formatTimer(timerState.remainingSec)}</div>
+                <div class="text-[10px] text-zinc-500 mt-0.5" id="dash-timer-target">${getTimerTargetLabel()}</div>
+              </div>
+              <div class="flex items-center justify-center gap-2 mt-2.5">
+                <button onclick="toggleTimer()" class="flex-1 py-2 rounded-xl text-xs font-bold text-white ${acc.bg} transition">${timerState.running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</button>
+                <button onclick="finishAndLogTimer()" class="px-3 py-2 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800">حفظ</button>
+                <button onclick="resetTimer()" class="px-3 py-2 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800">إعادة</button>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm font-bold flex items-center gap-1.5"><span>🛡️</span><span>أيام الصمود</span></h2>
+                <button onclick="openAbstinenceModal()" class="text-[11px] ${acc.text} font-bold hover:underline">+ إضافة</button>
+              </div>
+              <div class="space-y-2">
+                ${state.abstinenceTrackers.map(tr => {
+                  const days = getCleanDays(tr);
                   return `
-                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800">
+                    <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between">
                       <div class="min-w-0">
-                        <div class="font-semibold text-sm truncate">${escapeHtml(h.name)}</div>
-                        <div class="text-[11px] text-zinc-500 flex items-center gap-2 mt-0.5">
-                          <span>${escapeHtml(h.category)}</span>
-                          ${log.timerMin > 0 ? `<span class="text-amber-500">• ${log.timerMin} دقيقة</span>` : ''}
-                        </div>
+                        <div class="text-xs font-bold truncate">${escapeHtml(tr.title)}</div>
+                        <div class="text-[10px] text-zinc-500">أفضل رقم: ${Math.max(days, tr.bestStreakDays)} يوم</div>
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        <button onclick="setHabitStatus('${todayStr}', '${h.id}', 'done')" title="تم الإنجاز" class="w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition ${log.status === 'done' ? 'bg-emerald-600 text-white shadow' : 'bg-zinc-200/70 dark:bg-zinc-700/60 text-zinc-500 hover:text-emerald-500'}">✓</button>
-                        <button onclick="setHabitStatus('${todayStr}', '${h.id}', 'missed')" title="لم أنجز" class="w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition ${log.status === 'missed' ? 'bg-rose-600 text-white shadow' : 'bg-zinc-200/70 dark:bg-zinc-700/60 text-zinc-500 hover:text-rose-500'}">✗</button>
-                        <button onclick="setHabitStatus('${todayStr}', '${h.id}', 'unrecorded')" title="لم أسجل بعد" class="w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center transition ${log.status === 'unrecorded' ? 'bg-zinc-600 text-white' : 'bg-zinc-200/70 dark:bg-zinc-700/60 text-zinc-400'}">—</button>
-                      </div>
+                      <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/15 text-emerald-500 shrink-0">${days} يوم</span>
                     </div>
                   `;
                 }).join('')}
               </div>
             </div>
 
-            <!-- Focus Timer Widget + Clean Days Preview -->
-            <div class="space-y-6">
-              <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5">
-                <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-base font-bold flex items-center gap-2">
-                    <i data-lucide="timer" class="w-4 h-4 ${acc.text}"></i>
-                    <span>مؤقت التركيز</span>
-                  </h2>
-                  <button onclick="switchView('focus')" class="text-xs ${acc.text} hover:underline">عرض كامل</button>
-                </div>
-                <div class="text-center py-3 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                  <div id="dash-timer-display" class="text-4xl font-extrabold font-latin tracking-wider">${formatTimer(timerState.remainingSec)}</div>
-                  <div class="text-[11px] text-zinc-500 mt-1" id="dash-timer-target">${getTimerTargetLabel()}</div>
-                </div>
-                <div class="flex items-center justify-center gap-2 mt-3">
-                  <button onclick="toggleTimer()" class="flex-1 py-2 rounded-xl text-xs font-bold text-white ${acc.bg} transition">
-                    ${timerState.running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}
-                  </button>
-                  <button onclick="finishAndLogTimer()" class="px-3 py-2 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">حفظ</button>
-                  <button onclick="resetTimer()" class="px-3 py-2 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">إعادة</button>
-                </div>
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm font-bold">ملخص الأسبوع (${weekStats.pct}%)</h2>
+                <span class="text-[11px] text-zinc-500">الشهر: ${monthStats.overallPct}%</span>
               </div>
-
-              <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5">
-                <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-base font-bold flex items-center gap-2">
-                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
-                    <span>أيام الصمود</span>
-                  </h2>
-                  <button onclick="openAbstinenceModal()" class="text-xs ${acc.text} hover:underline">+ إضافة</button>
-                </div>
-                <div class="space-y-2.5">
-                  ${state.abstinenceTrackers.map(tr => {
-                    const days = getCleanDays(tr);
-                    return `
-                      <div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between">
-                        <div class="min-w-0">
-                          <div class="text-xs font-bold truncate">${escapeHtml(tr.title)}</div>
-                          <div class="text-[11px] text-zinc-500">أفضل رقم: ${Math.max(days, tr.bestStreakDays)} يوم</div>
-                        </div>
-                        <div class="text-left shrink-0">
-                          <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-500/15 text-emerald-500">${days} يوم</span>
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bottom Row: Upcoming Tasks + Week/Month Summary -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5">
-              <div class="flex items-center justify-between mb-4">
-                <h2 class="text-base font-bold">مهام اليوم وأقرب المواعيد</h2>
-                <button onclick="switchView('tasks')" class="text-xs ${acc.text} hover:underline">كل المهام</button>
-              </div>
-              <div class="space-y-2.5">
-                ${upcomingTasks.length === 0 ? `
-                  <div class="text-center py-6 text-sm text-zinc-500">لا توجد مهام قادمة. أضف مهمة جديدة للبدء!</div>
-                ` : upcomingTasks.map(t => `
-                  <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <button onclick="quickCompleteTask('${t.id}')" title="تسجيل الإنجاز" class="w-7 h-7 rounded-lg border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500 hover:text-white flex items-center justify-center text-xs font-bold transition shrink-0">✓</button>
-                      <div class="min-w-0">
-                        <div class="text-sm font-semibold truncate">${escapeHtml(t.title)}</div>
-                        <div class="text-[11px] text-zinc-500 flex flex-wrap items-center gap-2 mt-0.5">
-                          <span>${t.date === todayStr ? 'اليوم' : t.date} ${t.time ? '• ' + t.time : ''}</span>
-                          ${t.goalOrSubject ? `<span class="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700 text-[10px]">${escapeHtml(t.goalOrSubject)}</span>` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${PRIORITY_MAP[t.priority].badge} shrink-0">${PRIORITY_MAP[t.priority].label}</span>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between">
-              <div>
-                <div class="flex items-center justify-between mb-4">
-                  <h2 class="text-base font-bold">ملخص الأسبوع والشهر</h2>
-                  <button onclick="switchView('archive')" class="text-xs ${acc.text} hover:underline">التقرير الكامل</button>
-                </div>
-                <div class="grid grid-cols-2 gap-3 mb-4">
-                  <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800">
-                    <div class="text-xs text-zinc-500">الأسبوع الحالي</div>
-                    <div class="text-xl font-extrabold mt-1">${weekStats.pct}%</div>
-                    <div class="text-[11px] text-zinc-500 mt-1">أنجزت ${weekStats.totalDone} من ${weekStats.totalScheduled}</div>
-                  </div>
-                  <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-800">
-                    <div class="text-xs text-zinc-500">الشهر الحالي (${ARABIC_MONTHS[today.getMonth()]})</div>
-                    <div class="text-xl font-extrabold mt-1">${monthStats.overallPct}%</div>
-                    <div class="text-[11px] text-zinc-500 mt-1">أنجزت ${monthStats.totalDone} مرة</div>
-                  </div>
-                </div>
-              </div>
-              <div class="relative h-40">
+              <div class="relative h-36">
                 <canvas id="dash-week-chart"></canvas>
               </div>
             </div>
@@ -2944,6 +3245,31 @@
       } catch (e) {}
     }
 
+    function showSwNotification(title, body, tag) {
+      const opts = {
+        body,
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        dir: 'rtl',
+        lang: 'ar',
+        tag: tag || 'mylife',
+        renotify: true,
+        requireInteraction: true,
+        vibrate: [200, 100, 200]
+      };
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.ready.then(reg => reg.showNotification(title, opts)).catch(() => {
+          try { new Notification(title, opts); } catch (e) {}
+        });
+      } else if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => reg.showNotification(title, opts)).catch(() => {
+          try { new Notification(title, opts); } catch (e) {}
+        });
+      } else {
+        try { new Notification(title, opts); } catch (e) {}
+      }
+    }
+
     function sendAppNotification(title, body, uniqueKey) {
       if (studyModeActive) return;
       const todayStr = toDateStr(new Date());
@@ -2956,9 +3282,7 @@
       playChime();
       showToast(`${title}: ${body}`);
       if ('Notification' in window && Notification.permission === 'granted' && state.notifications.enabled) {
-        try {
-          new Notification(title, { body, dir: 'rtl', lang: 'ar' });
-        } catch (e) {}
+        showSwNotification(title, body, uniqueKey || 'mylife_notif');
       }
     }
 
@@ -3580,12 +3904,8 @@
       }
       Notification.requestPermission().then(perm => {
         if (perm === 'granted') {
-          try {
-            new Notification(`مهام اليوم (${rem.length}) – MY LIFE`, { body, requireInteraction: true, dir: 'rtl', lang: 'ar' });
-            showToast('تم إرسال مهام اليوم إلى شريط الإشعارات وشاشة القفل ✓');
-          } catch (e) {
-            showToast(body);
-          }
+          showSwNotification(`مهام اليوم (${rem.length}) – MY LIFE`, body, 'lockscreen_tasks');
+          showToast('تم إرسال مهام اليوم إلى شريط الإشعارات وشاشة القفل ✓');
         } else {
           showToast('اسمح بالإشعارات أولاً لإظهار المهام على شاشة القفل', 'error');
         }
