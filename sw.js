@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-life-youssef-v6';
+const CACHE_NAME = 'my-life-youssef-v7';
 const LOCAL_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const CDN_ASSETS = [
   'https://cdn.tailwindcss.com/3.4.17',
@@ -70,29 +70,4 @@ self.addEventListener('fetch', (event) => {
       }).catch(() => cached);
     })
   );
-});
-
-
-self.addEventListener('message', (event) => {
-  const data = event.data || {};
-  if (data.type === 'SHOW_NOTIFICATION') {
-    const title = data.title || 'MY LIFE – YOUSSEF';
-    const options = {
-      body: data.body || '',
-      icon: './icon-192.png',
-      badge: './icon-192.png',
-      tag: data.tag || 'mylife-general',
-      renotify: Boolean(data.renotify),
-      requireInteraction: Boolean(data.requireInteraction),
-      silent: Boolean(data.silent),
-      vibrate: data.silent ? [] : [120, 60, 120]
-    };
-    event.waitUntil(self.registration.showNotification(title, options));
-  } else if (data.type === 'CLOSE_NOTIFICATION' && data.tag) {
-    event.waitUntil(
-      self.registration.getNotifications({ tag: data.tag }).then((list) => {
-        list.forEach((n) => n.close());
-      })
-    );
-  }
 });
