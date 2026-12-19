@@ -189,6 +189,9 @@
         <button data-nav="english" onclick="switchView('english')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
           <i data-lucide="languages" class="w-4 h-4 shrink-0"></i><span>تعلم الإنجليزية</span><span class="mr-auto text-[10px] opacity-60 font-latin">English</span>
         </button>
+        <button data-nav="quran" onclick="switchView('quran')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+          <i data-lucide="book-open-check" class="w-4 h-4 shrink-0"></i><span>حفظ القرآن الكريم</span><span class="mr-auto text-[10px] opacity-60 font-latin">Quran</span>
+        </button>
         <div class="pt-2"></div>
         <button data-nav="settings" onclick="switchView('settings')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
           <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
@@ -284,6 +287,7 @@
         <button data-nav="timeline" onclick="switchView('timeline'); toggleMobileDrawer()" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold"><i data-lucide="history" class="w-4 h-4"></i><span>الخط الزمني</span></button>
         <button data-nav="motivation" onclick="switchView('motivation'); toggleMobileDrawer()" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold"><i data-lucide="award" class="w-4 h-4"></i><span>مركز التحفيز</span></button>
         <button data-nav="english" onclick="switchView('english'); toggleMobileDrawer()" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold"><i data-lucide="languages" class="w-4 h-4"></i><span>تعلم الإنجليزية</span></button>
+        <button data-nav="quran" onclick="switchView('quran'); toggleMobileDrawer()" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-semibold"><i data-lucide="book-open-check" class="w-4 h-4"></i><span>حفظ القرآن الكريم</span></button>
         <button data-nav="settings" onclick="switchView('settings'); toggleMobileDrawer()" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold">
           <i data-lucide="settings" class="w-4 h-4"></i><span>الإعدادات والنسخ</span>
         </button>
@@ -3060,7 +3064,8 @@
       else if (currentView === 'skills') renderSkillsView();
       else if (currentView === 'timeline') renderTimelineView();
       else if (currentView === 'motivation') renderMotivationView();
-      else if (currentView === 'english') renderEnglishLearningView();
+      else if (currentView === 'english') renderEnglishPersonalView();
+      else if (currentView === 'quran') renderQuranMemoView();
       else if (currentView === 'settings') renderSettingsView();
     }
 
@@ -5171,458 +5176,827 @@
   </script>
 
 <script>
-// ==================== ENGLISH LEARNING MODULE (ISOLATED ADD-ON) ====================
-const ENG_TARGET_TOTAL = 10000;
-const ENG_CAT_META = {
-  eng:   { label: 'الهندسة العامة', target: 2000, pct: 20, color: 'text-blue-400', bg: 'bg-blue-500/15 border-blue-500/30' },
-  study: { label: 'الدراسة والكتب والمحاضرات', target: 3000, pct: 30, color: 'text-emerald-400', bg: 'bg-emerald-500/15 border-emerald-500/30' },
-  daily: { label: 'الحياة اليومية والمحادثات', target: 3000, pct: 30, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/30' },
-  tech:  { label: 'الكمبيوتر والموبايل والتكنولوجيا', target: 1000, pct: 10, color: 'text-purple-400', bg: 'bg-purple-500/15 border-purple-500/30' },
-  video: { label: 'DaVinci Resolve والمونتاج', target: 1000, pct: 10, color: 'text-pink-400', bg: 'bg-pink-500/15 border-pink-500/30' }
-};
+// =========================================================================
+// SHARED HELPERS (Isolated — never touch existing app state)
+// =========================================================================
+function _mlTodayStr() { return new Date().toISOString().slice(0, 10); }
+function _mlDaysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }
+function _mlMonthStr(offsetMonths = 0) {
+  const d = new Date(); d.setMonth(d.getMonth() + offsetMonths);
+  return d.toISOString().slice(0, 7);
+}
+function _mlYearStr() { return String(new Date().getFullYear()); }
+function _mlEsc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 
-const ENG_SEED = {"words": [["Force", "قوة", "فورس", "The force is strong.", "القوة كبيرة.", "eng", "beginner"], ["Mass", "كتلة", "ماس", "Every object has mass.", "كل جسم له كتلة.", "eng", "beginner"], ["Weight", "وزن", "وِيت", "Check the weight of the box.", "افحص وزن الصندوق.", "eng", "beginner"], ["Length", "طول", "لينث", "Measure the length carefully.", "قِس الطول بعناية.", "eng", "beginner"], ["Width", "عرض", "وِدث", "The width is two meters.", "العرض متران.", "eng", "beginner"], ["Height", "ارتفاع", "هايت", "What is the height of the wall?", "ما ارتفاع الحائط؟", "eng", "beginner"], ["Area", "مساحة", "إيريا", "Find the area of the square.", "أوجد مساحة المربع.", "eng", "beginner"], ["Volume", "حجم", "فوليوم", "Calculate the volume of water.", "احسب حجم الماء.", "eng", "beginner"], ["Angle", "زاوية", "آنجل", "Draw a right angle.", "ارسم زاوية قائمة.", "eng", "beginner"], ["Line", "خط", "لاين", "Draw a straight line.", "ارسم خطًا مستقيمًا.", "eng", "beginner"], ["Circle", "دائرة", "سيركل", "The wheel is a circle.", "العجلة على شكل دائرة.", "eng", "beginner"], ["Square", "مربع", "سكوير", "This room is a square.", "هذه الغرفة مربعة.", "eng", "beginner"], ["Radius", "نصف قطر", "ريديس", "The radius is five meters.", "نصف القطر خمسة أمتار.", "eng", "beginner"], ["Diameter", "قطر", "داياميتر", "Measure the pipe diameter.", "قِس قطر الأنبوب.", "eng", "beginner"], ["Speed", "سرعة", "سبيد", "The car moves at high speed.", "السيارة تتحرك بسرعة عالية.", "eng", "beginner"], ["Time", "زمن / وقت", "تايم", "Time is important in physics.", "الزمن مهم في الفيزياء.", "eng", "beginner"], ["Energy", "طاقة", "إنرجي", "Solar energy is clean.", "الطاقة الشمسية نظيفة.", "eng", "beginner"], ["Power", "قدرة / طاقة", "باور", "Turn on the power supply.", "شغّل مصدر الطاقة.", "eng", "beginner"], ["Work", "شغل / عمل", "ويرك", "Force times distance is work.", "القوة في المسافة تساوي الشغل.", "eng", "beginner"], ["Pressure", "ضغط", "بريشر", "Air pressure is high today.", "ضغط الهواء مرتفع اليوم.", "eng", "beginner"], ["Heat", "حرارة", "هيت", "The metal feels heat.", "المعدن يشعر بالحرارة.", "eng", "beginner"], ["Current", "تيار كهربائي", "كارنت", "The current flows in the wire.", "التيار يمر في السلك.", "eng", "beginner"], ["Voltage", "جهد كهربائي", "فولتج", "Check the battery voltage.", "افحص جهد البطارية.", "eng", "beginner"], ["Resistance", "مقاومة", "ريزيستانس", "The resistor adds resistance.", "المقاوم يضيف مقاومة.", "eng", "beginner"], ["Steel", "حديد / صلب", "ستيل", "The bridge uses steel.", "الجسر يستخدم الصلب.", "eng", "beginner"], ["Concrete", "خرسانة", "كونكريت", "Concrete is very strong.", "الخرسانة قوية جدًا.", "eng", "beginner"], ["Beam", "كمرة / عارضة", "بيم", "The beam holds the roof.", "الكمرة تحمل السقف.", "eng", "intermediate"], ["Column", "عمود", "كولوم", "Each column supports the load.", "كل عمود يدعم الحمل.", "eng", "intermediate"], ["Load", "حمل", "لود", "The load is on the floor.", "الحمل على الأرضية.", "eng", "intermediate"], ["Tension", "شد", "تِنشن", "The cable is under tension.", "الكابل تحت تأثير شد.", "eng", "intermediate"], ["Compression", "انضغاط / ضغط", "كومبريشن", "The column takes compression.", "العمود يتحمل الانضغاط.", "eng", "intermediate"], ["Vector", "متجه", "فيكتور", "Force is a vector.", "القوة كمية متجهة.", "eng", "intermediate"], ["Matrix", "مصفوفة", "ماتريكس", "Solve the matrix equation.", "حل معادلة المصفوفة.", "eng", "intermediate"], ["Equation", "معادلة", "إكويشن", "Write the equation here.", "اكتب المعادلة هنا.", "eng", "intermediate"], ["Drawing", "رسم هندسي", "درونج", "Check the engineering drawing.", "راجع الرسم الهندسي.", "eng", "beginner"], ["Scale", "مقياس رسم", "سكيل", "Use the right scale.", "استخدم مقياس الرسم الصحيح.", "eng", "intermediate"], ["Foundation", "أساس", "فاونديشن", "The foundation is deep.", "الأساس عميق.", "eng", "intermediate"], ["Design", "تصميم", "ديزاين", "This design is simple.", "هذا التصميم بسيط.", "eng", "beginner"], ["Material", "مادة خام", "ماتيريال", "Wood is a natural material.", "الخشب مادة طبيعية.", "eng", "beginner"], ["Structure", "منشأ / هيكل", "ستراكتشر", "The structure is safe.", "الهيكل آمن.", "eng", "intermediate"], ["Book", "كتاب", "بوك", "Open your book.", "افتح كتابك.", "study", "beginner"], ["Page", "صفحة", "بيدج", "Go to page ten.", "اذهب إلى الصفحة العاشرة.", "study", "beginner"], ["Lesson", "درس", "ليسُن", "Today's lesson is easy.", "درس اليوم سهل.", "study", "beginner"], ["Note", "ملاحظة", "نوت", "Write a short note.", "اكتب ملاحظة قصيرة.", "study", "beginner"], ["Notebook", "كشكول / دفتر", "نوتبوك", "Bring your notebook.", "أحضر دفترك.", "study", "beginner"], ["Pen", "قلم جاف", "بن", "I need a blue pen.", "أحتاج قلمًا أزرق.", "study", "beginner"], ["Pencil", "قلم رصاص", "بنسل", "Use a pencil for drawing.", "استخدم قلم رصاص للرسم.", "study", "beginner"], ["Exam", "امتحان", "إجزام", "The exam is next week.", "الامتحان الأسبوع القادم.", "study", "beginner"], ["Test", "اختبار", "تِست", "Take a quick test.", "خذ اختبارًا سريعًا.", "study", "beginner"], ["Question", "سؤال", "كويستشن", "Ask a good question.", "اطرح سؤالًا جيدًا.", "study", "beginner"], ["Answer", "إجابة", "آنسر", "Your answer is right.", "إجابتك صحيحة.", "study", "beginner"], ["Lecture", "محاضرة", "ليكتشر", "The lecture starts at nine.", "المحاضرة تبدأ الساعة التاسعة.", "study", "beginner"], ["Teacher", "مدرس / دكتور", "تيتشر", "The teacher explains well.", "المدرس يشرح جيدًا.", "study", "beginner"], ["Student", "طالب", "ستيودنت", "I am an engineering student.", "أنا طالب هندسة.", "study", "beginner"], ["Class", "حصة / فصل", "كلاس", "We have math class.", "لدينا حصة رياضيات.", "study", "beginner"], ["Read", "يقرأ", "ريد", "Read the first sentence.", "اقرأ الجملة الأولى.", "study", "beginner"], ["Write", "يكتب", "رايت", "Write the answer down.", "اكتب الإجابة.", "study", "beginner"], ["Learn", "يتعلم", "ليرن", "I learn something new daily.", "أتعلم شيئًا جديدًا يوميًا.", "study", "beginner"], ["Study", "يذاكر", "ستادي", "I study physics every night.", "أذاكر الفيزياء كل ليلة.", "study", "beginner"], ["Understand", "يفهم", "أندرستاند", "I understand this rule.", "أنا أفهم هذه القاعدة.", "study", "beginner"], ["Remember", "يتذكر", "ريممبر", "Remember the formula.", "تذكر القانون.", "study", "beginner"], ["Forget", "ينسى", "فورجيت", "Do not forget your homework.", "لا تنسَ واجبك.", "study", "beginner"], ["Review", "مراجعة / يراجع", "ريفيو", "Review old lessons.", "راجع الدروس القديمة.", "study", "beginner"], ["Summary", "ملخص", "سامري", "Make a short summary.", "اعمل ملخصًا قصيرًا.", "study", "intermediate"], ["Chapter", "فصل في كتاب", "تشابتر", "Finish chapter one.", "أنهِ الفصل الأول.", "study", "beginner"], ["Example", "مثال", "إجزامبل", "Give me an example.", "أعطني مثالًا.", "study", "beginner"], ["Exercise", "تمرين", "إكسرسايز", "Solve this exercise.", "حل هذا التمرين.", "study", "beginner"], ["Practice", "تدريب / يتدرب", "براكتيس", "Practice makes you better.", "التدريب يجعلك أفضل.", "study", "beginner"], ["Homework", "واجب منزلي", "هومويرك", "Finish your homework first.", "أنهِ واجبك أولًا.", "study", "beginner"], ["Project", "مشروع", "بروجكت", "Our team project is ready.", "مشروع فريقنا جاهز.", "study", "beginner"], ["Grade", "درجة / تقدير", "جريد", "I want a high grade.", "أريد درجة عالية.", "study", "intermediate"], ["Result", "نتيجة", "ريزالت", "Check the exam result.", "تحقق من نتيجة الامتحان.", "study", "beginner"], ["Schedule", "جدول", "سكيدجول", "Follow your study schedule.", "اتبع جدول مذاكرتك.", "study", "intermediate"], ["Focus", "تركيز / يركز", "فوكس", "Stay focused in class.", "ابقَ مركزًا في المحاضرة.", "study", "beginner"], ["Solution", "حل", "سوليوشن", "Find the best solution.", "أوجد الحل الأفضل.", "study", "intermediate"], ["Correct", "صحيح", "كوريكت", "That is the correct word.", "هذه هي الكلمة الصحيحة.", "study", "beginner"], ["Mistake", "خطأ", "ميستيك", "Learn from your mistake.", "تعلم من خطئك.", "study", "beginner"], ["Hard", "صعب", "هارد", "This question is hard.", "هذا السؤال صعب.", "study", "beginner"], ["Easy", "سهل", "إيزي", "English is easy with practice.", "الإنجليزية سهلة بالتدريب.", "study", "beginner"], ["Goal", "هدف", "جول", "My goal is to succeed.", "هدفي هو النجاح.", "study", "beginner"], ["Hello", "مرحبًا", "هالو", "Hello, my friend.", "مرحبًا يا صديقي.", "daily", "beginner"], ["Good morning", "صباح الخير", "جود مورنينج", "Good morning, Yusuf.", "صباح الخير يا يوسف.", "daily", "beginner"], ["Good evening", "مساء الخير", "جود إيفنينج", "Good evening, everyone.", "مساء الخير جميعًا.", "daily", "beginner"], ["Thank you", "شكرًا لك", "ثانك يو", "Thank you for your help.", "شكرًا لك على مساعدتك.", "daily", "beginner"], ["Please", "من فضلك", "بليز", "Help me, please.", "ساعدني من فضلك.", "daily", "beginner"], ["Sorry", "آسف", "سوري", "I am sorry I am late.", "أنا آسف على التأخير.", "daily", "beginner"], ["Yes", "نعم", "يَس", "Yes, I am ready.", "نعم، أنا جاهز.", "daily", "beginner"], ["No", "لا", "نو", "No, thank you.", "لا، شكرًا لك.", "daily", "beginner"], ["Name", "اسم", "نيم", "My name is Youssef.", "اسمي يوسف.", "daily", "beginner"], ["Home", "بيت / منزل", "هوم", "I am at home now.", "أنا في البيت الآن.", "daily", "beginner"], ["Water", "ماء", "ووتر", "Drink more water.", "اشرب المزيد من الماء.", "daily", "beginner"], ["Food", "طعام", "فود", "The food is delicious.", "الطعام لذيذ.", "daily", "beginner"], ["Sleep", "ينام / نوم", "سليب", "I need to sleep early.", "أحتاج أن أنام مبكرًا.", "daily", "beginner"], ["Wake up", "يستيقظ", "وِيك أب", "I wake up at six.", "أستيقظ الساعة السادسة.", "daily", "beginner"], ["Go", "يذهب", "جو", "Let us go now.", "هيا نذهب الآن.", "daily", "beginner"], ["Come", "يأتي", "كَم", "Come here, please.", "تعال إلى هنا من فضلك.", "daily", "beginner"], ["Need", "يحتاج", "نيد", "I need some rest.", "أحتاج بعض الراحة.", "daily", "beginner"], ["Want", "يريد", "وانت", "I want to improve.", "أريد أن أتحسن.", "daily", "beginner"], ["Help", "يساعد / مساعدة", "هيلب", "Can you help me?", "هل يمكنك مساعدتي؟", "daily", "beginner"], ["Today", "اليوم", "تُودِيه", "Today is a good day.", "اليوم يوم جيد.", "daily", "beginner"], ["Tomorrow", "غدًا", "تُومورو", "See you tomorrow.", "أراك غدًا.", "daily", "beginner"], ["Yesterday", "أمس", "يستردِيه", "I studied yesterday.", "ذاكرت بالأمس.", "daily", "beginner"], ["Now", "الآن", "ناو", "Start right now.", "ابدأ الآن فورًا.", "daily", "beginner"], ["Later", "لاحقًا", "لِيتَر", "I will call you later.", "سأتصل بك لاحقًا.", "daily", "beginner"], ["Money", "مال / فلوس", "مَني", "Save your money.", "وفر مالك.", "daily", "beginner"], ["Friend", "صديق", "فريند", "He is my best friend.", "هو أعز أصدقائي.", "daily", "beginner"], ["Family", "عائلة", "فاميلي", "I love my family.", "أنا أحب عائلتي.", "daily", "beginner"], ["Street", "شارع", "ستريت", "Cross the street carefully.", "اعبر الشارع بحذر.", "daily", "beginner"], ["Bus", "أتوبيس", "بَص", "Take the morning bus.", "اركب أتوبيس الصباح.", "daily", "beginner"], ["Happy", "سعيد", "هابي", "I feel happy today.", "أشعر بالسعادة اليوم.", "daily", "beginner"], ["Tired", "متعب", "تايرد", "I am tired after work.", "أنا متعب بعد العمل.", "daily", "beginner"], ["Ready", "جاهز", "ريدي", "Are you ready to start?", "هل أنت جاهز للبدء؟", "daily", "beginner"], ["Fast", "سريع", "فاست", "You are very fast.", "أنت سريع جدًا.", "daily", "beginner"], ["Slow", "بطيء", "سلو", "Please speak slow.", "من فضلك تحدث ببطء.", "daily", "beginner"], ["Big", "كبير", "بِج", "That is a big step.", "هذه خطوة كبيرة.", "daily", "beginner"], ["Small", "صغير", "سمول", "Start with a small habit.", "ابدأ بعادة صغيرة.", "daily", "beginner"], ["Open", "يفتح / مفتوح", "أوبن", "Open the door.", "افتح الباب.", "daily", "beginner"], ["Close", "يغلق / قريب", "كلوز", "Close the window.", "أغلق النافذة.", "daily", "beginner"], ["Try", "يحاول", "تراي", "Try again tomorrow.", "حاول مرة أخرى غدًا.", "daily", "beginner"], ["Finish", "ينهي", "فينيش", "Finish your task today.", "أنهِ مهمتك اليوم.", "daily", "beginner"], ["Computer", "كمبيوتر", "كمبيوتر", "Turn on the computer.", "شغّل الكمبيوتر.", "tech", "beginner"], ["Laptop", "لابتوب", "لابتوب", "My laptop is fast.", "اللابتوب الخاص بي سريع.", "tech", "beginner"], ["Phone", "هاتف", "فون", "Charge your phone.", "اشحن هاتفك.", "tech", "beginner"], ["Screen", "شاشة", "سكرين", "The screen is bright.", "الشاشة ساطعة.", "tech", "beginner"], ["Keyboard", "لوحة مفاتيح", "كيبورد", "Type on the keyboard.", "اكتب على لوحة المفاتيح.", "tech", "beginner"], ["Mouse", "ماوس / فأرة", "ماوس", "Click with the mouse.", "اضغط بالماوس.", "tech", "beginner"], ["File", "ملف", "فايل", "Save this file.", "احفظ هذا الملف.", "tech", "beginner"], ["Folder", "مجلد", "فولدر", "Create a new folder.", "أنشئ مجلدًا جديدًا.", "tech", "beginner"], ["Download", "تحميل / تنزيل", "داونلود", "Download the update.", "حمّل التحديث.", "tech", "beginner"], ["Upload", "رفع ملف", "أبلود", "Upload the file to GitHub.", "ارفع الملف إلى جيت هب.", "tech", "beginner"], ["Password", "كلمة مرور", "باسورد", "Keep your password safe.", "حافظ على كلمة مرورك آمنة.", "tech", "beginner"], ["Browser", "متصفح", "براوزر", "Open the browser.", "افتح المتصفح.", "tech", "beginner"], ["Update", "تحديث", "أبديت", "Install the latest update.", "ثبّت أحدث تحديث.", "tech", "beginner"], ["Settings", "إعدادات", "سيتينجز", "Open app settings.", "افتح إعدادات التطبيق.", "tech", "beginner"], ["Battery", "بطارية", "باتري", "The battery is low.", "البطارية منخفضة.", "tech", "beginner"], ["Network", "شبكة", "نيتوورك", "Check the network.", "افحص الشبكة.", "tech", "beginner"], ["Backup", "نسخة احتياطية", "باك أب", "Make a backup today.", "اعمل نسخة احتياطية اليوم.", "tech", "intermediate"], ["Code", "كود برمجي", "كود", "Clean code is easy to read.", "الكود النظيف سهل القراءة.", "tech", "intermediate"], ["Memory", "ذاكرة", "ميموري", "Free up some memory.", "فرّغ بعض الذاكرة.", "tech", "intermediate"], ["Error", "خطأ تقني", "إيرور", "Fix the error message.", "أصلح رسالة الخطأ.", "tech", "beginner"], ["Video", "فيديو", "فيديو", "Edit the video carefully.", "عدّل الفيديو بعناية.", "video", "beginner"], ["Timeline", "الخط الزمني", "تايم لاين", "Drag the clip to the timeline.", "اسحب المقطع إلى الخط الزمني.", "video", "beginner"], ["Clip", "مقطع فيديو", "كليب", "Trim this clip.", "قصّ هذا المقطع.", "video", "beginner"], ["Cut", "قص", "كَت", "Cut the extra part.", "اقطع الجزء الزائد.", "video", "beginner"], ["Split", "تقسيم", "سبليت", "Split the clip here.", "قسّم المقطع هنا.", "video", "beginner"], ["Transition", "انتقال بين مقطعين", "ترانزيشن", "Add a smooth transition.", "أضف انتقالًا سلسًا.", "video", "intermediate"], ["Audio", "صوت", "أوديو", "Fix the audio level.", "اضبط مستوى الصوت.", "video", "beginner"], ["Render", "تصيير / إخراج", "ريندر", "Start the final render.", "ابدأ الإخراج النهائي.", "video", "intermediate"], ["Export", "تصدير", "إكسبورت", "Export in 1080p quality.", "صدّر بجودة 1080.", "video", "beginner"], ["Frame", "إطار صورة", "فريم", "This frame looks sharp.", "هذا الإطار واضح جدًا.", "video", "beginner"], ["Color", "لون", "كَلَر", "Adjust the color balance.", "اضبط توازن الألوان.", "video", "beginner"], ["Contrast", "تباين", "كونتراست", "Increase the contrast slightly.", "زد التباين قليلًا.", "video", "intermediate"], ["Brightness", "سطوع", "برايتنس", "Lower the brightness.", "اخفض السطوع.", "video", "beginner"], ["Shadow", "ظل", "شادو", "Lift the shadow details.", "أظهر تفاصيل الظلال.", "video", "intermediate"], ["Layer", "طبقة", "لِير", "Add a text layer.", "أضف طبقة نص.", "video", "beginner"], ["Text", "نص", "تكست", "Center the text.", "وسّط النص.", "video", "beginner"], ["Zoom", "تكبير / تقريب", "زوم", "Add a slow zoom in.", "أضف تقريبًا بطيئًا.", "video", "beginner"], ["Mute", "كتم الصوت", "ميوت", "Mute the background noise.", "اكتم ضوضاء الخلفية.", "video", "beginner"], ["Speed ramp", "تدرج السرعة", "سبيد رامب", "Use a smooth speed ramp.", "استخدم تدرج سرعة سلس.", "video", "advanced"], ["Keyframe", "إطار مفتاحي", "كي فريم", "Add a keyframe at the start.", "أضف إطارًا مفتاحيًا في البداية.", "video", "advanced"]], "grammar": [{"id": 1, "title": "الضمائر الشخصية (Personal Pronouns)", "explain": "دي الكلمات اللي بنبدأ بيها الجملة بدل ما نكرر اسم الشخص: I (أنا)، You (أنت/أنتم)، He (هو)، She (هي)، It (هو/هي لغير العاقل)، We (نحن)، They (هم).", "examples": [["I am Youssef.", "أنا يوسف."], ["He is a student.", "هو طالب."], ["They are friends.", "هم أصدقاء."]]}, {"id": 2, "title": "فعل To Be والفرق بين Am و Is و Are", "explain": "معناه (يكون). بنستخدمه عشان نوصف حد أو نقول مكانه أو وظيفته:\n• I تاخد am\n• He / She / It تاخد is\n• You / We / They تاخد are", "examples": [["I am ready.", "أنا جاهز."], ["She is happy.", "هي سعيدة."], ["We are here.", "نحن هنا."]]}, {"id": 3, "title": "تكوين الجملة البسيطة", "explain": "في الإنجليزي الترتيب ثابت: (فاعل + فعل + باقي الجملة). يعني مثلاً: I study physics (أنا + أذاكر + فيزياء).", "examples": [["I study math.", "أنا أذاكر رياضة."], ["You help me.", "أنت تساعدني."]]}, {"id": 4, "title": "النفي (Negative)", "explain": "علشان تنفي الجملة مع am/is/are حط كلمة not بعدهم. ومع الأفعال العادية استخدم don't (مع I/you/we/they) أو doesn't (مع he/she/it).", "examples": [["I am not tired.", "أنا مش تعبان."], ["I don't know.", "أنا لا أعرف."]]}, {"id": 5, "title": "تكوين الأسئلة (Questions)", "explain": "اعكس مكان الفعل والفاعل! يعني بدل You are ready تبقى Are you ready؟ ومع الأفعال العادية ابدأ بـ Do أو Does.", "examples": [["Are you okay?", "هل أنت بخير؟"], ["Do you understand?", "هل تفهم؟"]]}, {"id": 6, "title": "أدوات النكرة والتعريف (A / An / The)", "explain": "• A قبل المفرد اللي بيبدأ بحرف ساكن (a book)\n• An قبل المفرد اللي بيبدأ بحرف متحرك a,e,i,o,u (an exam)\n• The معناها (الـ) لحاجة محددة (the door).", "examples": [["I have a pen.", "معايا قلم."], ["This is an exam.", "هذا امتحان."], ["Open the book.", "افتح الكتاب."]]}, {"id": 7, "title": "المفرد والجمع (Singular & Plural)", "explain": "عشان تجمع أغلب الكلمات في الإنجليزي زود حرف s في آخر الكلمة. ولو آخرها s, sh, ch, x زود es.", "examples": [["One book -> Two books", "كتاب -> كتابان/كتب"], ["One lesson -> Three lessons", "درس -> 3 دروس"]]}, {"id": 8, "title": "المضارع البسيط (Present Simple)", "explain": "بنستخدمه للعادات والحقائق اليومية. مع he/she/it بنزود للفعل حرف s.", "examples": [["I study every day.", "أنا أذاكر كل يوم."], ["He plays football.", "هو يلعب كرة القدم."]]}, {"id": 9, "title": "الماضي البسيط (Past Simple)", "explain": "للحاجة اللي حصلت وخلصت. أغلب الأفعال بنزودلها ed في الآخر، وفي أفعال شاذة زي go -> went.", "examples": [["I finished the task.", "أنا أنهيت المهمة."], ["We went home.", "ذهبنا للمنزل."]]}, {"id": 10, "title": "المستقبل (Future with Will)", "explain": "لما تتكلم عن حاجة لسه هتحصل، حط will قبل الفعل زي ما هو من غير أي إضافات.", "examples": [["I will study tomorrow.", "سأذاكر غدًا."], ["You will succeed.", "سوف تنجح."]]}, {"id": 11, "title": "حروف الجر (in / on / at)", "explain": "• in: جوه مكان أو شهور/سنين\n• on: على سطح أو أيام الأسبوع\n• at: ساعة محددة أو مكان محدد.", "examples": [["At 8 o'clock.", "الساعة 8."], ["On Monday.", "يوم الإثنين."], ["In the room.", "في الغرفة."]]}, {"id": 12, "title": "الضمائر الملكية (Possessive)", "explain": "عشان تقول (بتاعي/بتاعك/بتاعه): my (ملكي)، your (ملكك)، his (ملكه)، her (ملكها)، our (ملكنا)، their (ملكهم).", "examples": [["This is my laptop.", "هذا اللابتوب بتاعي."], ["Open your book.", "افتح كتابك."]]}], "reading": [{"title": "عبارات يومية أساسية (1)", "phrases": [["Are you?", "Are (هل أنت) + you (أنت)", "هل أنت حقًا؟ / أنت؟", "تُستخدم للتأكيد أو السؤال المختصر."], ["How are you?", "How (كيف) + are (تكون) + you (أنت)", "كيف حالك؟", "التحية الأكثر شيوعًا في الحياة اليومية."], ["What is this?", "What (ما) + is (يكون) + this (هذا)", "ما هذا؟", "عند السؤال عن شيء أو مصطلح جديد في الكتاب."], ["Where are you?", "Where (أين) + are (تكون) + you (أنت)", "أين أنت؟", "للسؤال عن مكان شخص."]], "paragraph_en": "Hello! My name is Youssef. I am an engineering student. Today I study English and physics. It is easy with practice.", "paragraph_ar": "مرحبًا! اسمي يوسف. أنا طالب هندسة. اليوم أذاكر الإنجليزية والفيزياء. الأمر سهل مع التدريب.", "q": "What does Youssef study today?", "opts": ["English and physics", "History and art", "Cooking", "Medicine"], "ans": 0}, {"title": "عبارات يومية أساسية (2)", "phrases": [["I don't know.", "I (أنا) + don't (لا) + know (أعرف)", "أنا لا أعرف.", "عندما لا تعرف الإجابة على سؤال."], ["I understand.", "I (أنا) + understand (أفهم)", "أنا أفهم.", "لتؤكد إنك فهمت الشرح أو الكلام."], ["I need help.", "I (أنا) + need (أحتاج) + help (مساعدة)", "أحتاج مساعدة.", "لطلب المساعدة من زميل أو مدرس."], ["Can you help me?", "Can (هل تستطيع) + you (أنت) + help (تساعد) + me (أنا)", "هل يمكنك مساعدتي؟", "طريقة مهذبة جدًا لطلب المساعدة."]], "paragraph_en": "The exam is next week. I don't know one answer, so I ask my friend: Can you help me? He helps me, and now I understand.", "paragraph_ar": "الامتحان الأسبوع القادم. لا أعرف إجابة واحدة، لذلك أسأل صديقي: هل يمكنك مساعدتي؟ هو يساعدني، والآن أنا أفهم.", "q": "When is the exam?", "opts": ["Next week", "Yesterday", "Last year", "Never"], "ans": 0}]};
-const ENG_STORE_KEY = 'mylife_english_learning_v1';
+// =========================================================================
+// MODULE 1: PERSONAL ENGLISH LEARNING (No pre-built DB — 100% user-added)
+// =========================================================================
+const EL_KEY = 'mylife_personal_english_v1';
+const EL_CATS = ['هندسة', 'دراسة', 'حياة يومية', 'كمبيوتر', 'DaVinci Resolve', 'أخرى'];
+const EL_INTERVALS = [1, 3, 7, 14, 30];
 
-function getEngState() {
+function elGet() {
   try {
-    const saved = JSON.parse(localStorage.getItem(ENG_STORE_KEY) || 'null');
-    if (saved) return saved;
+    const d = JSON.parse(localStorage.getItem(EL_KEY) || 'null');
+    if (d && Array.isArray(d.words)) return d;
   } catch (e) {}
   return {
-    lessonSize: 20,
-    currentLessonIdx: 0,
-    extraLessonsToday: 0,
-    subTab: 'lesson',
-    search: '',
-    customWords: [],
-    wordProgress: {}, // wordLower -> { status: 'new'|'learned'|'mastered', reps: 0, wrong: 0, nextReview: ts, fav: false }
-    completedLessons: [],
-    quizHistory: [],
-    streak: 0,
-    lastStudyDate: null
+    tab: 'today',
+    lessons: [],      // {id, name, category, date, notes}
+    words: [],        // {id, lessonId, word, meaning, pron, exampleEn, exampleAr, category, dateAdded, status:'new'|'learning'|'mastered', reps:0, wrongCount:0, testedCount:0, nextReview:ts, lastTested:dateStr}
+    quizHistory: [],  // {id, scope, date, correct, wrong, total, pct, wrongWords:[], notesToReview:[]}
+    filterStatus: 'all',
+    editingWordId: null
   };
 }
-function saveEngState(s) {
-  localStorage.setItem(ENG_STORE_KEY, JSON.stringify(s));
-}
-function getAllEngWords() {
-  const s = getEngState();
-  const seen = new Set();
-  const out = [];
-  for (const w of [...ENG_SEED.words, ...(s.customWords || [])]) {
-    const key = String(w[0] || '').trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    out.push(w);
+function elSave(d) { localStorage.setItem(EL_KEY, JSON.stringify(d)); }
+
+window.elTab = function(t) {
+  const d = elGet(); d.tab = t; d.editingWordId = null; elSave(d);
+  window._elQuiz = null;
+  renderEnglishPersonalView();
+};
+
+window.elSaveLessonAndWords = function() {
+  const name = (document.getElementById('el-lesson-name') || {}).value?.trim();
+  const category = (document.getElementById('el-lesson-cat') || {}).value || 'هندسة';
+  const date = (document.getElementById('el-lesson-date') || {}).value || _mlTodayStr();
+  const notes = (document.getElementById('el-lesson-notes') || {}).value?.trim() || '';
+  const bulk = (document.getElementById('el-bulk-words') || {}).value || '';
+  const singleW = (document.getElementById('el-single-word') || {}).value?.trim() || '';
+  const singleM = (document.getElementById('el-single-mean') || {}).value?.trim() || '';
+  const singleP = (document.getElementById('el-single-pron') || {}).value?.trim() || '';
+  const singleExEn = (document.getElementById('el-single-exen') || {}).value?.trim() || '';
+  const singleExAr = (document.getElementById('el-single-exar') || {}).value?.trim() || '';
+
+  if (!name) { alert('من فضلك اكتب اسم الدرس أولًا.'); return; }
+  const d = elGet();
+  const lessonId = 'L_' + Date.now();
+  const parsed = [];
+
+  if (singleW && singleM) {
+    parsed.push({ word: singleW, meaning: singleM, pron: singleP, exampleEn: singleExEn, exampleAr: singleExAr });
   }
-  return out;
-}
-function speakEnglish(text) {
-  if (!('speechSynthesis' in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US'; u.rate = 0.85;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
-function engToggleFav(word) {
-  const s = getEngState();
-  const k = word.toLowerCase();
-  s.wordProgress[k] = s.wordProgress[k] || { status: 'new', reps: 0, wrong: 0, nextReview: 0, fav: false };
-  s.wordProgress[k].fav = !s.wordProgress[k].fav;
-  saveEngState(s);
-  renderEnglishLearningView();
-}
-function engSetLessonSize(sz) {
-  const s = getEngState();
-  s.lessonSize = Number(sz) || 20;
-  saveEngState(s);
-  renderEnglishLearningView();
-}
-function engSetSubTab(t) {
-  const s = getEngState();
-  s.subTab = t;
-  saveEngState(s);
-  renderEnglishLearningView();
-}
-function engGoLesson(idx) {
-  const s = getEngState();
-  s.currentLessonIdx = Math.max(0, idx);
-  s.subTab = 'lesson';
-  saveEngState(s);
-  renderEnglishLearningView();
-}
-function engAddExtraLesson() {
-  const s = getEngState();
-  s.extraLessonsToday = (s.extraLessonsToday || 0) + 1;
-  s.currentLessonIdx = (s.currentLessonIdx || 0) + 1;
-  s.subTab = 'lesson';
-  saveEngState(s);
-  renderEnglishLearningView();
-}
-function engUpdateStreak(s) {
-  const today = new Date().toISOString().slice(0, 10);
-  if (s.lastStudyDate === today) return;
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  s.streak = (s.lastStudyDate === yesterday) ? (s.streak || 0) + 1 : 1;
-  s.lastStudyDate = today;
-}
-function engReviewAnswer(word, isCorrect) {
-  const s = getEngState();
-  const k = word.toLowerCase();
-  const p = s.wordProgress[k] || { status: 'learned', reps: 0, wrong: 0, nextReview: 0, fav: false };
-  const intervalsDays = [1, 3, 7, 14, 30];
-  if (isCorrect) {
-    p.reps = Math.min(intervalsDays.length, (p.reps || 0) + 1);
-    p.status = p.reps >= 3 ? 'mastered' : 'learned';
-    const d = intervalsDays[Math.min(p.reps - 1, intervalsDays.length - 1)];
-    p.nextReview = Date.now() + d * 86400000;
-  } else {
-    p.wrong = (p.wrong || 0) + 1;
-    p.reps = 0;
-    p.status = 'learned';
-    p.nextReview = Date.now() + 86400000;
-  }
-  s.wordProgress[k] = p;
-  engUpdateStreak(s);
-  saveEngState(s);
-  renderEnglishLearningView();
-}
-function engImportBatch() {
-  const raw = (document.getElementById('eng-import-box') || {}).value || '';
-  if (!raw.trim()) return alert('الصق بيانات الكلمات بصيغة JSON أو CSV أولًا.');
-  const s = getEngState();
-  let added = 0;
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      parsed.forEach(item => {
-        if (Array.isArray(item) && item.length >= 2) {
-          s.customWords.push([item[0], item[1], item[2]||'', item[3]||'', item[4]||'', item[5]||'daily', item[6]||'beginner']);
-          added++;
-        }
+  bulk.split('\n').forEach(line => {
+    const clean = line.trim();
+    if (!clean) return;
+    const parts = clean.split('=').map(x => x.trim());
+    if (parts.length >= 2 && parts[0]) {
+      parsed.push({
+        word: parts[0],
+        meaning: parts[1] || '',
+        pron: parts[2] || '',
+        exampleEn: parts[3] || '',
+        exampleAr: parts[4] || ''
       });
     }
-  } catch (e) {
-    // Fallback CSV lines: word,arMeaning,arPron,exampleEn,exampleAr,category,level
-    raw.split('\n').forEach(line => {
-      const parts = line.split(',').map(x => x.trim());
-      if (parts.length >= 2 && parts[0]) {
-        s.customWords.push([parts[0], parts[1], parts[2]||'', parts[3]||'', parts[4]||'', parts[5]||'daily', parts[6]||'beginner']);
-        added++;
-      }
-    });
-  }
-  saveEngState(s);
-  alert(`تم استيراد ${added} كلمة جديدة بنجاح ✅`);
-  renderEnglishLearningView();
-}
+  });
 
-// Quiz engine state (in-memory)
-window._engQuiz = null;
-function startLessonQuiz(lessonIdx) {
-  const all = getAllEngWords();
-  const s = getEngState();
-  const start = lessonIdx * s.lessonSize;
-  const words = all.slice(start, start + s.lessonSize);
-  if (!words.length) return;
-  const questions = [];
-  words.slice(0, Math.min(8, words.length)).forEach((w, i) => {
-    const distractors = all.filter(x => x[0] !== w[0]).sort(() => Math.random() - 0.5).slice(0, 3);
-    const type = i % 3 === 0 ? 'en2ar' : (i % 3 === 1 ? 'ar2en' : 'fill');
-    if (type === 'en2ar') {
-      const opts = [w[1], ...distractors.map(d => d[1])].sort(() => Math.random() - 0.5);
-      questions.push({ type, word: w, prompt: `ما معنى الكلمة: ${w[0]} (${w[2]})؟`, options: opts, answer: w[1] });
-    } else if (type === 'ar2en') {
-      const opts = [w[0], ...distractors.map(d => d[0])].sort(() => Math.random() - 0.5);
-      questions.push({ type, word: w, prompt: `اختر الكلمة الإنجليزية لـ: "${w[1]}"`, options: opts, answer: w[0] });
+  if (!parsed.length) {
+    alert('أضف كلمة واحدة على الأقل (بالخانات المفردة أو باللصق بصيغة: Word = المعنى = النطق).');
+    return;
+  }
+
+  let added = 0, dupes = 0;
+  d.lessons.push({ id: lessonId, name, category, date, notes });
+  parsed.forEach((p, idx) => {
+    const exists = d.words.some(w => w.word.toLowerCase() === p.word.toLowerCase());
+    if (exists) { dupes++; return; }
+    d.words.push({
+      id: 'W_' + Date.now() + '_' + idx,
+      lessonId,
+      word: p.word,
+      meaning: p.meaning,
+      pron: p.pron,
+      exampleEn: p.exampleEn,
+      exampleAr: p.exampleAr,
+      category,
+      dateAdded: date,
+      status: 'new',
+      reps: 0,
+      wrongCount: 0,
+      testedCount: 0,
+      nextReview: Date.now() + 86400000,
+      lastTested: null
+    });
+    added++;
+  });
+
+  elSave(d);
+  alert(`تم حفظ الدرس "${name}" ✅\nتمت إضافة ${added} كلمة جديدة${dupes ? `\nتم تنبيه وتجاهل ${dupes} كلمة مكررة.` : ''}`);
+  d.tab = 'today'; elSave(d);
+  renderEnglishPersonalView();
+};
+
+window.elDeleteWord = function(id) {
+  if (!confirm('هل تريد حذف هذه الكلمة؟')) return;
+  const d = elGet();
+  d.words = d.words.filter(w => w.id !== id);
+  elSave(d);
+  renderEnglishPersonalView();
+};
+
+window.elStartEditWord = function(id) {
+  const d = elGet(); d.editingWordId = id; elSave(d); renderEnglishPersonalView();
+};
+window.elSaveEditWord = function(id) {
+  const d = elGet();
+  const w = d.words.find(x => x.id === id);
+  if (!w) return;
+  w.word = (document.getElementById('el-ed-word') || {}).value?.trim() || w.word;
+  w.meaning = (document.getElementById('el-ed-mean') || {}).value?.trim() || w.meaning;
+  w.pron = (document.getElementById('el-ed-pron') || {}).value?.trim() || '';
+  w.exampleEn = (document.getElementById('el-ed-exen') || {}).value?.trim() || '';
+  w.exampleAr = (document.getElementById('el-ed-exar') || {}).value?.trim() || '';
+  d.editingWordId = null;
+  elSave(d);
+  renderEnglishPersonalView();
+};
+
+window.elReviewResult = function(id, ok) {
+  const d = elGet();
+  const w = d.words.find(x => x.id === id);
+  if (!w) return;
+  w.testedCount = (w.testedCount || 0) + 1;
+  w.lastTested = _mlTodayStr();
+  if (ok) {
+    w.reps = (w.reps || 0) + 1;
+    w.status = w.reps >= 3 ? 'mastered' : 'learning';
+    const days = EL_INTERVALS[Math.min(w.reps - 1, EL_INTERVALS.length - 1)];
+    w.nextReview = Date.now() + days * 86400000;
+  } else {
+    w.wrongCount = (w.wrongCount || 0) + 1;
+    w.reps = 0;
+    w.status = 'learning';
+    w.nextReview = Date.now() + 86400000;
+  }
+  elSave(d);
+  renderEnglishPersonalView();
+};
+
+// Smart Quiz Engine
+window._elQuiz = null;
+window.elStartQuiz = function(scope) {
+  const d = elGet();
+  const today = _mlTodayStr();
+  const weekAgo = _mlDaysAgo(6);
+  const thisMonth = _mlMonthStr(0);
+
+  let pool = [];
+  let label = 'كل الكلمات';
+  if (scope === 'today') { pool = d.words.filter(w => w.dateAdded === today); label = 'كلمات اليوم'; }
+  else if (scope === 'week') { pool = d.words.filter(w => w.dateAdded >= weekAgo); label = 'كلمات الأسبوع'; }
+  else if (scope === 'month') { pool = d.words.filter(w => (w.dateAdded || '').startsWith(thisMonth)); label = 'كلمات الشهر'; }
+  else if (scope === 'difficult') { pool = d.words.filter(w => (w.wrongCount || 0) > 0); label = 'الكلمات الصعبة'; }
+  else { pool = d.words.slice(); }
+
+  if (!pool.length) { alert(`لا توجد كلمات في قائمة "${label}" بعد. أضف كلمات أولًا.`); return; }
+
+  const shuffled = pool.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(15, pool.length));
+  const questions = shuffled.map((w, i) => {
+    const others = d.words.filter(x => x.id !== w.id).sort(() => Math.random() - 0.5).slice(0, 3);
+    const kind = i % 4; // 0: en->ar MCQ, 1: ar->en MCQ, 2: complete letters, 3: sentence fill
+    if (kind === 0 && others.length >= 1) {
+      return {
+        kind: 'mcq', word: w,
+        prompt: `ما معنى الكلمة: "${w.word}" ${w.pron ? '(' + w.pron + ')' : ''}؟`,
+        options: [w.meaning, ...others.map(o => o.meaning)].sort(() => Math.random() - 0.5),
+        answer: w.meaning
+      };
+    } else if (kind === 1 && others.length >= 1) {
+      return {
+        kind: 'mcq', word: w,
+        prompt: `اختر الكلمة الإنجليزية لـ: "${w.meaning}"`,
+        options: [w.word, ...others.map(o => o.word)].sort(() => Math.random() - 0.5),
+        answer: w.word
+      };
+    } else if (kind === 2) {
+      const masked = w.word.length > 2
+        ? w.word[0] + '_'.repeat(w.word.length - 2) + w.word[w.word.length - 1]
+        : w.word[0] + '_';
+      return {
+        kind: 'input', word: w,
+        prompt: `أكمل حروف الكلمة (${w.meaning}): ${masked}`,
+        answer: w.word.toLowerCase()
+      };
     } else {
-      const blank = w[3].replace(new RegExp(w[0], 'i'), '_____');
-      const opts = [w[0], ...distractors.map(d => d[0])].sort(() => Math.random() - 0.5);
-      questions.push({ type, word: w, prompt: `أكمل الجملة: "${blank}" (${w[4]})`, options: opts, answer: w[0] });
+      const ex = w.exampleEn && w.exampleEn.toLowerCase().includes(w.word.toLowerCase())
+        ? w.exampleEn.replace(new RegExp(w.word, 'i'), '_____')
+        : null;
+      if (ex && others.length >= 1) {
+        return {
+          kind: 'mcq', word: w,
+          prompt: `اختر الكلمة المناسبة لإكمال الجملة: "${ex}" (${w.exampleAr || w.meaning})`,
+          options: [w.word, ...others.map(o => o.word)].sort(() => Math.random() - 0.5),
+          answer: w.word
+        };
+      }
+      return {
+        kind: 'input', word: w,
+        prompt: `اكتب الكلمة الإنجليزية لمعنى: "${w.meaning}"`,
+        answer: w.word.toLowerCase()
+      };
     }
   });
-  window._engQuiz = { lessonIdx, idx: 0, correct: 0, wrong: [], questions, finished: false };
-  renderEnglishLearningView();
-}
-function answerQuizOption(choice) {
-  const q = window._engQuiz;
-  if (!q || q.finished) return;
+
+  window._elQuiz = { scope, label, idx: 0, correct: 0, wrongWords: [], notesSet: new Set(), questions, finished: false };
+  d.tab = 'quiz'; elSave(d);
+  renderEnglishPersonalView();
+};
+
+window.elAnswerQuiz = function(val) {
+  const q = window._elQuiz; if (!q || q.finished) return;
   const cur = q.questions[q.idx];
-  const isOk = choice === cur.answer;
-  if (isOk) {
-    q.correct++;
-    engReviewAnswer(cur.word[0], true);
-  } else {
-    q.wrong.push(cur.word);
-    engReviewAnswer(cur.word[0], false);
+  const isOk = String(val).trim().toLowerCase() === String(cur.answer).trim().toLowerCase();
+  const d = elGet();
+  const w = d.words.find(x => x.id === cur.word.id);
+  if (w) {
+    w.testedCount = (w.testedCount || 0) + 1;
+    w.lastTested = _mlTodayStr();
+    if (isOk) {
+      q.correct++;
+      w.reps = (w.reps || 0) + 1;
+      w.status = w.reps >= 3 ? 'mastered' : 'learning';
+      const days = EL_INTERVALS[Math.min(w.reps - 1, EL_INTERVALS.length - 1)];
+      w.nextReview = Date.now() + days * 86400000;
+    } else {
+      q.wrongWords.push(w);
+      w.wrongCount = (w.wrongCount || 0) + 1;
+      w.reps = 0;
+      w.status = 'learning';
+      w.nextReview = Date.now() + 86400000;
+      const ls = d.lessons.find(l => l.id === w.lessonId);
+      if (ls && ls.notes) q.notesSet.add(ls.name + ': ' + ls.notes);
+    }
   }
   if (q.idx + 1 >= q.questions.length) {
     q.finished = true;
-    const s = getEngState();
     const pct = Math.round((q.correct / q.questions.length) * 100);
-    if (!s.completedLessons.includes(q.lessonIdx)) s.completedLessons.push(q.lessonIdx);
-    s.quizHistory.unshift({ lesson: q.lessonIdx + 1, correct: q.correct, total: q.questions.length, pct, date: new Date().toLocaleDateString('ar-EG') });
-    engUpdateStreak(s);
-    saveEngState(s);
+    d.quizHistory.unshift({
+      id: 'Q_' + Date.now(), scope: q.label, date: _mlTodayStr(),
+      correct: q.correct, wrong: q.wrongWords.length, total: q.questions.length, pct,
+      wrongWords: q.wrongWords.map(x => x.word + ' (' + x.meaning + ')'),
+      notesToReview: Array.from(q.notesSet)
+    });
   } else {
     q.idx++;
   }
-  renderEnglishLearningView();
-}
+  elSave(d);
+  renderEnglishPersonalView();
+};
 
-function renderEnglishLearningView() {
+window.renderEnglishPersonalView = function() {
   const main = document.getElementById('main-container');
   if (!main) return;
-  const s = getEngState();
-  const all = getAllEngWords();
-  const totalLoaded = all.length;
-  const totalLessons = Math.max(1, Math.ceil(totalLoaded / s.lessonSize));
-  if (s.currentLessonIdx >= totalLessons) s.currentLessonIdx = 0;
+  const d = elGet();
+  const today = _mlTodayStr();
+  const weekAgo = _mlDaysAgo(6);
+  const thisMonth = _mlMonthStr(0);
+  const prevMonth = _mlMonthStr(-1);
+  const thisYear = _mlYearStr();
 
-  const progValues = Object.values(s.wordProgress || {});
-  const learnedCount = progValues.filter(p => p.status === 'learned' || p.status === 'mastered').length;
-  const masteredCount = progValues.filter(p => p.status === 'mastered').length;
-  const reviewDue = all.filter(w => {
-    const p = s.wordProgress[w[0].toLowerCase()];
-    return p && p.nextReview && p.nextReview <= Date.now();
-  });
-  const difficultWords = all.filter(w => {
-    const p = s.wordProgress[w[0].toLowerCase()];
-    return p && (p.wrong || 0) > 0;
-  });
-  const favWords = all.filter(w => {
-    const p = s.wordProgress[w[0].toLowerCase()];
-    return p && p.fav;
-  });
-  const progressPct = ((learnedCount / ENG_TARGET_TOTAL) * 100).toFixed(2);
+  const wordsToday = d.words.filter(w => w.dateAdded === today);
+  const wordsWeek = d.words.filter(w => w.dateAdded >= weekAgo);
+  const wordsMonth = d.words.filter(w => (w.dateAdded || '').startsWith(thisMonth));
+  const wordsPrevMonth = d.words.filter(w => (w.dateAdded || '').startsWith(prevMonth));
+  const wordsYear = d.words.filter(w => (w.dateAdded || '').startsWith(thisYear));
+  const dueReview = d.words.filter(w => w.nextReview && w.nextReview <= Date.now());
+  const difficult = d.words.filter(w => (w.wrongCount || 0) > 0);
+  const masteredAll = d.words.filter(w => w.status === 'mastered');
+  const learningAll = d.words.filter(w => w.status === 'learning');
 
-  // Category counts
-  const catStats = {};
-  Object.keys(ENG_CAT_META).forEach(k => {
-    const inCat = all.filter(w => w[5] === k);
-    const doneInCat = inCat.filter(w => {
-      const p = s.wordProgress[w[0].toLowerCase()];
-      return p && (p.status === 'learned' || p.status === 'mastered');
-    }).length;
-    catStats[k] = { loaded: inCat.length, done: doneInCat };
-  });
+  const avgPct = d.quizHistory.length
+    ? Math.round(d.quizHistory.reduce((a, b) => a + b.pct, 0) / d.quizHistory.length)
+    : 0;
 
-  // Active lesson slice
-  const lStart = s.currentLessonIdx * s.lessonSize;
-  const lessonWords = all.slice(lStart, lStart + s.lessonSize);
-  const g1 = ENG_SEED.grammar[(s.currentLessonIdx * 2) % ENG_SEED.grammar.length];
-  const g2 = ENG_SEED.grammar[(s.currentLessonIdx * 2 + 1) % ENG_SEED.grammar.length];
+  const navBtn = (id, label) => `<button onclick="elTab('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${d.tab===id ? 'bg-emerald-600 text-white' : 'bg-zinc-800/70 text-zinc-300 hover:bg-zinc-700'}">${label}</button>`;
 
-  const tabBtn = (id, label) => `<button onclick="engSetSubTab('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${s.subTab===id ? 'bg-emerald-500 text-white' : 'bg-zinc-800/70 text-zinc-300 hover:bg-zinc-700'}">${label}</button>`;
-
-  const renderWordCard = (w) => {
-    const k = w[0].toLowerCase();
-    const p = s.wordProgress[k] || { status: 'new', fav: false };
-    const meta = ENG_CAT_META[w[5]] || ENG_CAT_META.daily;
+  const renderWordRow = (w) => {
+    if (d.editingWordId === w.id) {
+      return `<div class="p-3 rounded-xl bg-zinc-800/90 border border-emerald-500/40 space-y-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="el-ed-word" value="${_mlEsc(w.word)}" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1.5 text-xs text-white" placeholder="الكلمة">
+          <input id="el-ed-mean" value="${_mlEsc(w.meaning)}" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1.5 text-xs text-white" placeholder="المعنى">
+          <input id="el-ed-pron" value="${_mlEsc(w.pron)}" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1.5 text-xs text-white" placeholder="النطق">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="el-ed-exen" value="${_mlEsc(w.exampleEn)}" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1.5 text-xs text-white" placeholder="مثال إنجليزي">
+          <input id="el-ed-exar" value="${_mlEsc(w.exampleAr)}" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2 py-1.5 text-xs text-white" placeholder="ترجمة المثال">
+        </div>
+        <div class="flex gap-2">
+          <button onclick="elSaveEditWord('${w.id}')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">حفظ التعديل</button>
+          <button onclick="elTab('${d.tab}')" class="px-3 py-1 rounded-lg bg-zinc-700 text-white text-xs">إلغاء</button>
+        </div>
+      </div>`;
+    }
+    const badge = w.status === 'mastered'
+      ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">متقنة</span>'
+      : (w.status === 'learning'
+        ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">قيد الحفظ</span>'
+        : '<span class="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-bold">جديدة</span>');
     return `
-      <div class="rounded-2xl border border-zinc-700/60 bg-zinc-900/70 p-4 flex flex-col gap-2">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="text-xl font-extrabold text-white tracking-wide font-latin">${w[0]}</div>
-            <div class="text-sm font-bold text-emerald-400 mt-0.5">${w[1]}</div>
-            <div class="text-xs text-amber-300">النطق التقريبي: ${w[2]}</div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-extrabold text-white text-base font-latin">${_mlEsc(w.word)}</span>
+            <span class="text-emerald-400 font-bold text-sm">${_mlEsc(w.meaning)}</span>
+            ${w.pron ? `<span class="text-xs text-amber-300">(${_mlEsc(w.pron)})</span>` : ''}
+            ${badge}
           </div>
-          <div class="flex items-center gap-1.5">
-            <button onclick="speakEnglish('${w[0].replace(/'/g,'')}')" title="استمع للنطق" class="px-2.5 py-1.5 rounded-lg bg-blue-600/90 hover:bg-blue-500 text-white text-xs font-bold">🔊</button>
-            <button onclick="engToggleFav('${w[0].replace(/'/g,'')}')" title="مفضلة" class="px-2.5 py-1.5 rounded-lg ${p.fav ? 'bg-amber-500 text-black' : 'bg-zinc-800 text-zinc-300'} text-xs font-bold">${p.fav ? '⭐' : '☆'}</button>
-          </div>
+          ${w.exampleEn ? `<div class="text-xs text-zinc-300 font-latin">${_mlEsc(w.exampleEn)} — <span class="text-zinc-400 font-sans">${_mlEsc(w.exampleAr)}</span></div>` : ''}
+          <div class="text-[11px] text-zinc-500">${_mlEsc(w.category)} • ${w.dateAdded}</div>
         </div>
-        <div class="text-xs bg-zinc-800/60 rounded-xl p-2.5">
-          <div class="text-zinc-100 font-latin">Example: ${w[3]}</div>
-          <div class="text-zinc-400 mt-0.5">الترجمة: ${w[4]}</div>
-        </div>
-        <div class="flex items-center justify-between text-[11px]">
-          <span class="px-2 py-0.5 rounded-full border ${meta.bg} ${meta.color}">${meta.label}</span>
-          <span class="text-zinc-400">المستوى: ${w[6]==='beginner'?'مبتدئ':(w[6]==='intermediate'?'متوسط':'متقدم')}</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="elStartEditWord('${w.id}')" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200">تعديل</button>
+          <button onclick="elDeleteWord('${w.id}')" class="px-2 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-xs text-white">حذف</button>
         </div>
       </div>`;
   };
 
-  let bodyHtml = '';
+  let body = '';
 
-  if (window._engQuiz) {
-    const q = window._engQuiz;
-    if (q.finished) {
-      const pct = Math.round((q.correct / q.questions.length) * 100);
-      bodyHtml = `
-        <div class="rounded-2xl border border-emerald-500/40 bg-zinc-900/80 p-5 space-y-4">
-          <h3 class="text-lg font-extrabold text-white">🎉 نتيجة اختبار الدرس ${q.lessonIdx + 1}</h3>
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="p-3 rounded-xl bg-emerald-500/15"><div class="text-xl font-black text-emerald-400">${q.correct}</div><div class="text-[11px] text-zinc-300">صحيحة</div></div>
-            <div class="p-3 rounded-xl bg-rose-500/15"><div class="text-xl font-black text-rose-400">${q.wrong.length}</div><div class="text-[11px] text-zinc-300">خاطئة</div></div>
-            <div class="p-3 rounded-xl bg-blue-500/15"><div class="text-xl font-black text-blue-400">${pct}%</div><div class="text-[11px] text-zinc-300">النسبة</div></div>
+  if (d.tab === 'add') {
+    body = `
+      <div class="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3">
+        <h3 class="font-extrabold text-white">➕ إضافة درس جديد وكلماتك الخاصة</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="el-lesson-name" placeholder="اسم الدرس (مثال: مصطلحات ميكانيكا)" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+          <select id="el-lesson-cat" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+            ${EL_CATS.map(c => `<option value="${c}">${c}</option>`).join('')}
+          </select>
+          <input id="el-lesson-date" type="date" value="${today}" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+        </div>
+        <textarea id="el-lesson-notes" rows="2" placeholder="ملاحظات وقواعد إنجليزية للدرس (اختياري)..." class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"></textarea>
+
+        <div class="p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/60 space-y-2">
+          <div class="text-xs font-bold text-emerald-400">طريقة 1: إضافة كلمة واحدة</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="el-single-word" placeholder="Word (مثال: Force)" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-2 text-xs text-white">
+            <input id="el-single-mean" placeholder="المعنى بالعربي (مثال: قوة)" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-2 text-xs text-white">
+            <input id="el-single-pron" placeholder="النطق بالعربي (مثال: فورس)" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-2 text-xs text-white">
           </div>
-          ${q.wrong.length ? `<div class="text-xs text-rose-300 font-bold">كلمات تحتاج مراجعة: ${q.wrong.map(x => x[0] + ' (' + x[1] + ')').join(' • ')}</div>` : '<div class="text-xs text-emerald-400 font-bold">أداء ممتاز! لا توجد أخطاء.</div>'}
-          <div class="flex gap-2">
-            <button onclick="window._engQuiz=null; renderEnglishLearningView();" class="px-4 py-2 rounded-xl bg-zinc-700 text-white text-xs font-bold">العودة للدرس</button>
-            <button onclick="window._engQuiz=null; engGoLesson(s.currentLessonIdx+1);" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">الدرس التالي ←</button>
-          </div>
-        </div>`;
-    } else {
-      const cur = q.questions[q.idx];
-      bodyHtml = `
-        <div class="rounded-2xl border border-blue-500/40 bg-zinc-900/80 p-5 space-y-4">
-          <div class="flex justify-between text-xs text-zinc-400">
-            <span>سؤال ${q.idx + 1} من ${q.questions.length}</span>
-            <button onclick="window._engQuiz=null; renderEnglishLearningView();" class="text-rose-400 font-bold">إلغاء</button>
-          </div>
-          <div class="text-base font-bold text-white">${cur.prompt}</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            ${cur.options.map(opt => `<button onclick="answerQuizOption('${String(opt).replace(/'/g,"\'")}')" class="p-3 rounded-xl border border-zinc-700 bg-zinc-800/80 hover:bg-blue-600/30 text-white text-sm font-semibold text-right">${opt}</button>`).join('')}
+            <input id="el-single-exen" placeholder="مثال إنجليزي (اختياري)" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-2 text-xs text-white">
+            <input id="el-single-exar" placeholder="ترجمة المثال (اختياري)" class="rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-2 text-xs text-white">
           </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-zinc-800/50 border border-zinc-700/60 space-y-2">
+          <div class="text-xs font-bold text-blue-400">طريقة 2: لصق مجموعة كلمات دفعة واحدة</div>
+          <div class="text-[11px] text-zinc-400">كل سطر: <span class="font-latin text-zinc-200">Word = المعنى = النطق = مثال إنجليزي = ترجمته</span> (النطق والمثال اختياري)</div>
+          <textarea id="el-bulk-words" rows="5" placeholder="Force = قوة = فورس&#10;Velocity = سرعة = فيلوسيتي&#10;Acceleration = تسارع = أكسيليريشن&#10;Mass = كتلة = ماس&#10;Weight = وزن = ويت" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs text-white"></textarea>
+        </div>
+
+        <button onclick="elSaveLessonAndWords()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm">💾 حفظ الدرس والكلمات</button>
+      </div>`;
+  } else if (d.tab === 'today') {
+    const testedToday = wordsToday.filter(w => w.testedCount > 0).length;
+    const masteredToday = wordsToday.filter(w => w.status === 'mastered').length;
+    const wrongToday = wordsToday.filter(w => w.wrongCount > 0).length;
+    const pctToday = wordsToday.length ? Math.round((masteredToday / wordsToday.length) * 100) : 0;
+    body = `
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-lg font-black text-white">${wordsToday.length}</div><div class="text-[11px] text-zinc-400">جديدة اليوم</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-lg font-black text-blue-400">${testedToday}</div><div class="text-[11px] text-zinc-400">تم اختبارها</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-lg font-black text-emerald-400">${masteredToday}</div><div class="text-[11px] text-zinc-400">متقنة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-lg font-black text-rose-400">${wrongToday}</div><div class="text-[11px] text-zinc-400">أخطأت فيها</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-lg font-black text-amber-400">${pctToday}%</div><div class="text-[11px] text-zinc-400">إنجاز اليوم</div></div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="elStartQuiz('today')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold">🧠 اختبرني في كلمات اليوم</button>
+        <button onclick="elTab('add')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">+ إضافة درس وكلمات</button>
+      </div>
+      <div class="space-y-2">${wordsToday.length ? wordsToday.map(renderWordRow).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">لم تضف كلمات اليوم بعد. اضغط «إضافة درس وكلمات» للبدء.</div>'}</div>`;
+  } else if (d.tab === 'week') {
+    const qWeek = d.quizHistory.filter(q => q.date >= weekAgo);
+    const passRate = qWeek.length ? Math.round(qWeek.reduce((a,b)=>a+b.pct,0)/qWeek.length) : 0;
+    const masteredW = wordsWeek.filter(w => w.status === 'mastered').length;
+    const forgotW = wordsWeek.filter(w => w.wrongCount > 0);
+    body = `
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-white">${wordsWeek.length}</div><div class="text-[11px] text-zinc-400">كلمات الأسبوع</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${masteredW}</div><div class="text-[11px] text-zinc-400">متقنة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${qWeek.length} (${passRate}%)</div><div class="text-[11px] text-zinc-400">اختبارات / نجاح</div></div>
+      </div>
+      <button onclick="elStartQuiz('week')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold">🧠 اختبار أسبوعي شامل</button>
+      <div class="space-y-2">${forgotW.length ? `<div class="text-xs font-bold text-rose-400">كلمات تحتاج مراجعة / نسيتها (${forgotW.length}):</div>` + forgotW.map(renderWordRow).join('') : ''}</div>`;
+  } else if (d.tab === 'month') {
+    const qM = d.quizHistory.filter(q => (q.date||'').startsWith(thisMonth));
+    const avgM = qM.length ? Math.round(qM.reduce((a,b)=>a+b.pct,0)/qM.length) : 0;
+    const lessonsM = d.lessons.filter(l => (l.date||'').startsWith(thisMonth)).length;
+    body = `
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-white">${wordsMonth.length}</div><div class="text-[11px] text-zinc-400">كلمات الشهر</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${wordsMonth.filter(w=>w.status==='mastered').length}</div><div class="text-[11px] text-zinc-400">متقنة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${lessonsM}</div><div class="text-[11px] text-zinc-400">دروس الشهر</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${avgM}%</div><div class="text-[11px] text-zinc-400">متوسط الاختبارات</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 col-span-2"><div class="text-sm font-bold text-white">مقارنة بالشهر السابق: ${wordsMonth.length} مقابل ${wordsPrevMonth.length} كلمة</div></div>
+      </div>
+      <button onclick="elStartQuiz('month')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold">🧠 اختبار شهري شامل</button>`;
+  } else if (d.tab === 'year') {
+    const byMonth = {};
+    wordsYear.forEach(w => { const m = (w.dateAdded||'').slice(0,7); byMonth[m] = (byMonth[m]||0)+1; });
+    const bestM = Object.entries(byMonth).sort((a,b)=>b[1]-a[1])[0];
+    body = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-white">${wordsYear.length}</div><div class="text-[11px] text-zinc-400">إجمالي السنة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${wordsYear.filter(w=>w.status==='mastered').length}</div><div class="text-[11px] text-zinc-400">متقنة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${d.lessons.filter(l=>(l.date||'').startsWith(thisYear)).length}</div><div class="text-[11px] text-zinc-400">الدروس</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${d.quizHistory.filter(q=>(q.date||'').startsWith(thisYear)).length}</div><div class="text-[11px] text-zinc-400">الاختبارات</div></div>
+      </div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-200">
+        🏆 أفضل شهر هذا العام: <b>${bestM ? `${bestM[0]} (${bestM[1]} كلمة)` : 'لا توجد بيانات بعد'}</b>
+      </div>
+      <div class="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+        <div class="text-xs font-bold text-white">تطور الأشهر (${thisYear}):</div>
+        ${Object.keys(byMonth).sort().map(m => `
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-16 text-zinc-400">${m}</span>
+            <div class="flex-1 h-2.5 bg-zinc-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.min(100, byMonth[m]*5)}%"></div></div>
+            <span class="w-12 text-left text-white font-bold">${byMonth[m]}</span>
+          </div>`).join('') || '<div class="text-xs text-zinc-400">لا توجد سجلات بعد.</div>'}
+      </div>`;
+  } else if (d.tab === 'quiz') {
+    if (window._elQuiz) {
+      const q = window._elQuiz;
+      if (q.finished) {
+        const pct = Math.round((q.correct / q.questions.length) * 100);
+        body = `
+          <div class="p-5 rounded-2xl bg-zinc-900/80 border border-emerald-500/40 space-y-3">
+            <h3 class="text-lg font-extrabold text-white">نتيجة اختبار: ${q.label}</h3>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-3 rounded-xl bg-emerald-500/15"><div class="text-xl font-black text-emerald-400">${q.correct}</div><div class="text-[11px] text-zinc-300">صحيحة</div></div>
+              <div class="p-3 rounded-xl bg-rose-500/15"><div class="text-xl font-black text-rose-400">${q.wrongWords.length}</div><div class="text-[11px] text-zinc-300">خاطئة</div></div>
+              <div class="p-3 rounded-xl bg-blue-500/15"><div class="text-xl font-black text-blue-400">${pct}%</div><div class="text-[11px] text-zinc-300">النسبة</div></div>
+            </div>
+            ${q.wrongWords.length ? `<div class="text-xs text-rose-300">كلمات أخطأت فيها: ${q.wrongWords.map(w=>_mlEsc(w.word)+' ('+_mlEsc(w.meaning)+')').join(' • ')}</div>` : '<div class="text-xs text-emerald-400 font-bold">ممتاز! لم تخطئ في أي كلمة.</div>'}
+            ${q.notesSet.size ? `<div class="text-xs text-amber-300">قواعد تحتاج مراجعة: ${Array.from(q.notesSet).map(_mlEsc).join(' | ')}</div>` : ''}
+            <button onclick="window._elQuiz=null; renderEnglishPersonalView();" class="px-4 py-2 rounded-xl bg-zinc-700 text-white text-xs font-bold">رجوع</button>
+          </div>`;
+      } else {
+        const cur = q.questions[q.idx];
+        body = `
+          <div class="p-5 rounded-2xl bg-zinc-900/80 border border-blue-500/40 space-y-4">
+            <div class="flex justify-between text-xs text-zinc-400">
+              <span>سؤال ${q.idx + 1} من ${q.questions.length} (${q.label})</span>
+              <button onclick="window._elQuiz=null; renderEnglishPersonalView();" class="text-rose-400 font-bold">إلغاء</button>
+            </div>
+            <div class="text-base font-bold text-white">${_mlEsc(cur.prompt)}</div>
+            ${cur.kind === 'mcq'
+              ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${cur.options.map(o => `<button onclick="elAnswerQuiz('${_mlEsc(o).replace(/'/g,"\\'") }')" class="p-3 rounded-xl bg-zinc-800 hover:bg-blue-600/30 border border-zinc-700 text-white text-sm font-semibold">${_mlEsc(o)}</button>`).join('')}</div>`
+              : `<div class="flex gap-2"><input id="el-quiz-inp" placeholder="اكتب الإجابة..." class="flex-1 rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"><button onclick="elAnswerQuiz(document.getElementById('el-quiz-inp').value)" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">تأكيد</button></div>`}
+          </div>`;
+      }
+    } else {
+      body = `
+        <div class="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3">
+          <div class="text-sm font-extrabold text-white">اختر نوع الاختبار:</div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="elStartQuiz('today')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">كلمات اليوم</button>
+            <button onclick="elStartQuiz('week')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">كلمات الأسبوع</button>
+            <button onclick="elStartQuiz('month')" class="px-4 py-2 rounded-xl bg-purple-600 text-white text-xs font-bold">كلمات الشهر</button>
+            <button onclick="elStartQuiz('difficult')" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">الكلمات الصعبة</button>
+            <button onclick="elStartQuiz('all')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">كل الكلمات</button>
+          </div>
+        </div>
+        <div class="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+          <div class="text-xs font-bold text-zinc-300">آخر نتائج الاختبارات:</div>
+          ${d.quizHistory.slice(0, 10).map(h => `<div class="text-xs flex justify-between p-2 rounded-lg bg-zinc-800/60"><span>${_mlEsc(h.scope)} (${h.date})</span><span class="font-bold text-emerald-400">${h.correct}/${h.total} (${h.pct}%)</span></div>`).join('') || '<div class="text-xs text-zinc-500">لا توجد اختبارات مسجلة بعد.</div>'}
         </div>`;
     }
-  } else if (s.subTab === 'lesson') {
-    bodyHtml = `
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-zinc-900/70 border border-zinc-800 p-3">
-        <div class="flex items-center gap-2 text-xs">
-          <span class="text-zinc-400 font-bold">حجم الدرس:</span>
-          ${[10,15,20,30,50].map(sz => `<button onclick="engSetLessonSize(${sz})" class="px-2 py-1 rounded-lg font-bold ${s.lessonSize===sz?'bg-emerald-500 text-white':'bg-zinc-800 text-zinc-300'}">${sz}</button>`).join('')}
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="engGoLesson(${s.currentLessonIdx - 1})" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-xs text-white font-bold">السابق</button>
-          <span class="text-xs font-bold text-emerald-400">درس ${s.currentLessonIdx + 1} / ${totalLessons}</span>
-          <button onclick="engAddExtraLesson()" class="px-2.5 py-1 rounded-lg bg-blue-600 text-xs text-white font-bold">+ درس إضافي</button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        ${[g1, g2].map(g => `
-          <div class="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 space-y-2">
-            <div class="text-sm font-extrabold text-indigo-300">📘 قاعدة: ${g.title}</div>
-            <div class="text-xs text-zinc-200 whitespace-pre-line leading-relaxed">${g.explain}</div>
-            <div class="space-y-1 pt-1">
-              ${g.examples.map(ex => `<div class="text-[11px] bg-zinc-900/60 rounded-lg px-2 py-1"><span class="text-white font-latin">${ex[0]}</span> — <span class="text-zinc-400">${ex[1]}</span></div>`).join('')}
-            </div>
-          </div>
-        `).join('')}
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        ${lessonWords.map(renderWordCard).join('')}
-      </div>
-
-      <div class="flex justify-center pt-2">
-        <button onclick="startLessonQuiz(${s.currentLessonIdx})" class="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg">
-          ✅ أنهيت الدرس — ابدأ الاختبار التلقائي
-        </button>
-      </div>`;
-  } else if (s.subTab === 'review') {
-    const listToShow = reviewDue.length ? reviewDue : difficultWords;
-    bodyHtml = `
-      <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-3">
-        <div class="text-sm font-extrabold text-white">🔁 المراجعة الذكية (${reviewDue.length} مستحقة • ${difficultWords.length} صعبة)</div>
-        ${listToShow.length ? listToShow.slice(0, 20).map(w => `
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-800/60 border border-zinc-700">
-            <div>
-              <div class="font-bold text-white font-latin">${w[0]} <span class="text-xs text-amber-300">(${w[2]})</span></div>
-              <div class="text-xs text-emerald-400">${w[1]}</div>
-            </div>
+  } else if (d.tab === 'review') {
+    body = `
+      <div class="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+        <div class="text-sm font-extrabold text-white">🔁 الكلمات التي تحتاج إلى مراجعة (${dueReview.length})</div>
+        <div class="text-[11px] text-zinc-400">نظام المراجعة المتباعدة: بعد يوم • 3 أيام • أسبوع • أسبوعين • شهر</div>
+        ${dueReview.length ? dueReview.map(w => `
+          <div class="p-3 rounded-xl bg-zinc-800/70 flex items-center justify-between gap-2">
+            <div><span class="font-bold text-white font-latin">${_mlEsc(w.word)}</span> — <span class="text-emerald-400 text-sm">${_mlEsc(w.meaning)}</span></div>
             <div class="flex gap-1.5">
-              <button onclick="speakEnglish('${w[0].replace(/'/g,'')}')" class="px-2 py-1 rounded-lg bg-blue-600 text-white text-xs">🔊</button>
-              <button onclick="engReviewAnswer('${w[0].replace(/'/g,'')}', true)" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">أتقنتها</button>
-              <button onclick="engReviewAnswer('${w[0].replace(/'/g,'')}', false)" class="px-2 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold">أخطأت</button>
+              <button onclick="elReviewResult('${w.id}', true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">أتقنتها</button>
+              <button onclick="elReviewResult('${w.id}', false)" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold">أخطأت</button>
             </div>
-          </div>
-        `).join('') : '<div class="text-xs text-zinc-400">لا توجد كلمات مستحقة للمراجعة الآن. أكمل درس اليوم أولًا!</div>'}
+          </div>`).join('') : '<div class="text-xs text-zinc-400">لا توجد كلمات مستحقة للمراجعة حاليًا ✅</div>'}
       </div>`;
-  } else if (s.subTab === 'reading') {
-    bodyHtml = ENG_SEED.reading.map((r, idx) => `
-      <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-3">
-        <div class="text-sm font-extrabold text-emerald-400">📖 ${r.title}</div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          ${r.phrases.map(ph => `
-            <div class="p-3 rounded-xl bg-zinc-800/60 border border-zinc-700/60 space-y-1">
-              <div class="flex justify-between items-center">
-                <span class="font-extrabold text-white font-latin">${ph[0]}</span>
-                <button onclick="speakEnglish('${ph[0].replace(/'/g,'')}')" class="text-xs px-2 py-0.5 rounded bg-blue-600 text-white">🔊</button>
-              </div>
-              <div class="text-[11px] text-amber-300">تفكيك: ${ph[1]}</div>
-              <div class="text-xs font-bold text-emerald-400">المعنى: ${ph[2]}</div>
-              <div class="text-[11px] text-zinc-400">${ph[3]}</div>
-            </div>
-          `).join('')}
-        </div>
-        <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 space-y-1">
-          <div class="text-sm text-white font-latin">${r.paragraph_en}</div>
-          <div class="text-xs text-zinc-300">${r.paragraph_ar}</div>
-        </div>
-        <div class="text-xs text-white font-bold">سؤال الفهم: ${r.q}</div>
-        <div class="flex flex-wrap gap-2">
-          ${r.opts.map((o, oi) => `<button onclick="alert('${oi===r.ans?'✅ إجابة صحيحة!':'❌ إجابة خاطئة، راجع الفقرة فوق'}')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-emerald-600/40 text-xs text-white">${o}</button>`).join('')}
-        </div>
+  } else if (d.tab === 'difficult') {
+    body = `<div class="space-y-2">${difficult.length ? difficult.map(renderWordRow).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">لا توجد كلمات صعبة حاليًا.</div>'}</div>`;
+  } else if (d.tab === 'saved') {
+    const f = d.filterStatus || 'all';
+    const filtered = f === 'all' ? d.words : d.words.filter(w => w.status === f);
+    body = `
+      <div class="flex gap-2 flex-wrap">
+        ${[['all','الكل'],['new','جديدة'],['learning','قيد الحفظ'],['mastered','متقنة']].map(([k,l])=>`<button onclick="const s=elGet();s.filterStatus='${k}';elSave(s);renderEnglishPersonalView();" class="px-3 py-1 rounded-lg text-xs font-bold ${f===k?'bg-blue-600 text-white':'bg-zinc-800 text-zinc-300'}">${l}</button>`).join('')}
       </div>
-    `).join('');
-  } else if (s.subTab === 'progress') {
-    const milestones = [100, 500, 1000, 2000];
-    bodyHtml = `
+      <div class="space-y-2">${filtered.length ? filtered.map(renderWordRow).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">لا توجد كلمات في هذا التصنيف.</div>'}</div>`;
+  } else if (d.tab === 'stats') {
+    body = `
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-        <div class="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-white">${ENG_TARGET_TOTAL.toLocaleString()}</div><div class="text-[11px] text-zinc-400">هدف القاعدة</div></div>
-        <div class="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${totalLoaded}</div><div class="text-[11px] text-zinc-400">المتاح حاليًا</div></div>
-        <div class="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${learnedCount}</div><div class="text-[11px] text-zinc-400">تم تعلمها (${progressPct}%)</div></div>
-        <div class="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${s.streak || 0}</div><div class="text-[11px] text-zinc-400">أيام متتالية</div></div>
-      </div>
-      <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-2">
-        <div class="text-sm font-bold text-white mb-2">📊 نسبة كل مجال</div>
-        ${Object.entries(ENG_CAT_META).map(([k, m]) => `
-          <div class="flex justify-between text-xs">
-            <span class="${m.color} font-bold">${m.label} (${m.pct}%)</span>
-            <span class="text-zinc-300">${catStats[k].done} / ${catStats[k].loaded} متاح (هدف: ${m.target})</span>
-          </div>
-        `).join('')}
-      </div>
-      <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-2">
-        <div class="text-sm font-bold text-white">🏆 الإنجازات</div>
-        <div class="flex flex-wrap gap-2">
-          ${milestones.map(ms => `<span class="px-3 py-1 rounded-full text-xs font-bold ${learnedCount>=ms ? 'bg-amber-500 text-black' : 'bg-zinc-800 text-zinc-500'}">${learnedCount>=ms?'🏆':'🔒'} ${ms} كلمة</span>`).join('')}
-        </div>
-      </div>
-      <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-2">
-        <div class="text-sm font-bold text-white">📥 استيراد دفعات كلمات إضافية (حتى 10,000 كلمة)</div>
-        <div class="text-[11px] text-zinc-400">الصق JSON مصفوفة أو أسطر CSV بالترتيب: word,arMeaning,arPron,exampleEn,exampleAr,eng|study|daily|tech|video,beginner|intermediate|advanced</div>
-        <textarea id="eng-import-box" class="w-full h-24 rounded-xl bg-zinc-950 border border-zinc-700 p-2 text-xs text-white" placeholder='Force,قوة,فورس,The force is strong.,القوة كبيرة.,eng,beginner'></textarea>
-        <button onclick="engImportBatch()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">استيراد الدفعة</button>
-      </div>`;
-  } else if (s.subTab === 'search') {
-    const q = (s.search || '').trim().toLowerCase();
-    const res = q ? all.filter(w => w[0].toLowerCase().includes(q) || w[1].includes(q)) : favWords;
-    bodyHtml = `
-      <div class="rounded-2xl bg-zinc-900/70 border border-zinc-800 p-4 space-y-3">
-        <input value="${s.search || ''}" oninput="const st=getEngState();st.search=this.value;saveEngState(st);renderEnglishLearningView();" placeholder="ابحث بالإنجليزي أو العربي..." class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
-        <div class="text-xs text-zinc-400">${q ? `نتائج البحث: ${res.length}` : `الكلمات المفضلة: ${favWords.length}`}</div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${res.slice(0, 30).map(renderWordCard).join('')}</div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-white">${d.words.length}</div><div class="text-[11px] text-zinc-400">إجمالي الكلمات</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${masteredAll.length}</div><div class="text-[11px] text-zinc-400">المتقنة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${learningAll.length}</div><div class="text-[11px] text-zinc-400">قيد التعلم</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-rose-400">${dueReview.length}</div><div class="text-[11px] text-zinc-400">تحتاج مراجعة</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${d.lessons.length}</div><div class="text-[11px] text-zinc-400">عدد الدروس</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-purple-400">${d.quizHistory.length}</div><div class="text-[11px] text-zinc-400">الاختبارات</div></div>
+        <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 col-span-2"><div class="text-xl font-black text-emerald-300">${avgPct}%</div><div class="text-[11px] text-zinc-400">متوسط النجاح</div></div>
       </div>`;
   }
 
   main.innerHTML = `
     <div class="space-y-4">
-      <div class="rounded-2xl bg-gradient-to-l from-emerald-600/25 via-blue-600/20 to-zinc-900 border border-emerald-500/30 p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-xl font-extrabold text-white">🇬🇧 تعلم الإنجليزية — English Learning</h2>
-            <p class="text-xs text-zinc-300 mt-1">مدرسك الشخصي: كلمات + قواعد بالمصري + قراءة وفهم + اختبارات + مراجعة متباعدة</p>
-          </div>
-          <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
-            ${learnedCount} متعلم • ${masteredCount} متقن
-          </span>
-        </div>
-        <div class="flex flex-wrap gap-2 mt-4">
-          ${tabBtn('lesson', '📚 درس اليوم')}
-          ${tabBtn('reading', '📖 القراءة والفهم')}
-          ${tabBtn('review', '🔁 المراجعة والصعبة')}
-          ${tabBtn('progress', '📊 التقدم والاستيراد')}
-          ${tabBtn('search', '🔍 بحث ومفضلة')}
+      <div class="p-5 rounded-2xl bg-gradient-to-l from-blue-600/25 via-emerald-600/20 to-zinc-900 border border-emerald-500/30">
+        <h2 class="text-xl font-extrabold text-white">🇬🇧 تعلم الإنجليزية — English Learning</h2>
+        <p class="text-xs text-zinc-300 mt-1">نظامك الشخصي: أنت تضيف الدروس والكلمات، والتطبيق ينظمها ويختبرك ويتابع تقدمك.</p>
+        <div class="flex flex-wrap gap-1.5 mt-4">
+          ${navBtn('today', 'حفظ اليوم')}
+          ${navBtn('add', '+ درس جديد')}
+          ${navBtn('week', 'الأسبوع')}
+          ${navBtn('month', 'الشهر')}
+          ${navBtn('year', 'السنة')}
+          ${navBtn('quiz', 'الاختبارات')}
+          ${navBtn('review', `المراجعة (${dueReview.length})`)}
+          ${navBtn('difficult', `الصعبة (${difficult.length})`)}
+          ${navBtn('saved', 'المحفوظة')}
+          ${navBtn('stats', 'الإحصائيات')}
         </div>
       </div>
-      ${bodyHtml}
+      ${body}
     </div>`;
   if (window.lucide) lucide.createIcons();
+};
+
+// =========================================================================
+// MODULE 2: QURAN MEMORIZATION (User logs mushaf progress — NO auto text)
+// =========================================================================
+const QM_KEY = 'mylife_quran_memo_v1';
+const QM_INTERVALS = [1, 3, 7, 14, 30];
+
+function qmGet() {
+  try {
+    const d = JSON.parse(localStorage.getItem(QM_KEY) || 'null');
+    if (d && Array.isArray(d.wirds)) return d;
+  } catch (e) {}
+  return {
+    tab: 'today',
+    goalDailyAyahs: 5,
+    goalWeeklyAyahs: 35,
+    reminderTime: '06:00',
+    wirds: [],        // {id, surah, fromAyah, toAyah, count, startDate, targetDate, status, notes, started, finished, reviewed, recited, reviewHistory:[{date,result}], nextReview:ts, reps:0}
+    commitDates: []   // ['YYYY-MM-DD', ...]
+  };
 }
+function qmSave(d) { localStorage.setItem(QM_KEY, JSON.stringify(d)); }
+function qmMarkCommit(d) {
+  const t = _mlTodayStr();
+  if (!d.commitDates.includes(t)) d.commitDates.push(t);
+}
+
+window.qmTab = function(t) {
+  const d = qmGet(); d.tab = t; qmSave(d); renderQuranMemoView();
+};
+
+window.qmAddWird = function() {
+  const surah = (document.getElementById('qm-surah') || {}).value?.trim();
+  const fromAyah = Number((document.getElementById('qm-from') || {}).value) || 1;
+  const toAyah = Number((document.getElementById('qm-to') || {}).value) || fromAyah;
+  const startDate = (document.getElementById('qm-start') || {}).value || _mlTodayStr();
+  const targetDate = (document.getElementById('qm-target') || {}).value || _mlTodayStr();
+  const status = (document.getElementById('qm-status') || {}).value || 'قيد الحفظ';
+  const notes = (document.getElementById('qm-notes') || {}).value?.trim() || '';
+
+  if (!surah) { alert('اكتب اسم السورة أولًا.'); return; }
+  if (toAyah < fromAyah) { alert('رقم الآية (إلى) يجب أن يكون أكبر من أو يساوي (من).'); return; }
+  const count = (toAyah - fromAyah) + 1;
+  const d = qmGet();
+  d.wirds.push({
+    id: 'QM_' + Date.now(), surah, fromAyah, toAyah, count, startDate, targetDate,
+    status, notes, started: status !== 'لم يبدأ', finished: status === 'تم الحفظ',
+    reviewed: false, recited: false, reviewHistory: [],
+    nextReview: status === 'تم الحفظ' ? Date.now() + 86400000 : null, reps: 0
+  });
+  qmSave(d);
+  alert(`تمت إضافة ورد سورة ${surah} (${fromAyah} - ${toAyah}) ✅`);
+  d.tab = 'today'; qmSave(d); renderQuranMemoView();
+};
+
+window.qmAction = function(id, act) {
+  const d = qmGet();
+  const w = d.wirds.find(x => x.id === id); if (!w) return;
+  if (act === 'memorized') {
+    w.started = true; w.finished = true; w.status = 'تم الحفظ';
+    if (!w.nextReview) w.nextReview = Date.now() + 86400000;
+    qmMarkCommit(d);
+  } else if (act === 'reviewed') {
+    w.reviewed = true; qmMarkCommit(d);
+  } else if (act === 'moretime') {
+    w.started = true; w.status = 'قيد الحفظ';
+  }
+  qmSave(d); renderQuranMemoView();
+};
+
+window.qmRecite = function(id, result) {
+  const d = qmGet();
+  const w = d.wirds.find(x => x.id === id); if (!w) return;
+  w.recited = true;
+  w.reviewHistory = w.reviewHistory || [];
+  w.reviewHistory.unshift({ date: _mlTodayStr(), result });
+  if (result === 'ممتاز') {
+    w.reps = (w.reps || 0) + 1;
+    w.status = 'تم الحفظ';
+    const days = QM_INTERVALS[Math.min(w.reps - 1, QM_INTERVALS.length - 1)];
+    w.nextReview = Date.now() + days * 86400000;
+  } else if (result === 'جيد') {
+    w.status = 'تم الحفظ';
+    w.nextReview = Date.now() + 3 * 86400000;
+  } else {
+    w.reps = 0;
+    w.status = 'يحتاج مراجعة';
+    w.nextReview = Date.now() + 86400000;
+  }
+  qmMarkCommit(d);
+  qmSave(d); renderQuranMemoView();
+};
+
+window.qmDeleteWird = function(id) {
+  if (!confirm('حذف هذا الورد؟')) return;
+  const d = qmGet(); d.wirds = d.wirds.filter(x => x.id !== id); qmSave(d); renderQuranMemoView();
+};
+
+window.qmSaveGoals = function() {
+  const d = qmGet();
+  d.goalDailyAyahs = Number((document.getElementById('qm-g-daily') || {}).value) || 5;
+  d.goalWeeklyAyahs = Number((document.getElementById('qm-g-weekly') || {}).value) || 35;
+  d.reminderTime = (document.getElementById('qm-g-time') || {}).value || '06:00';
+  qmSave(d); alert('تم حفظ أهدافك الشخصية وموعد التذكير ✅'); renderQuranMemoView();
+};
+
+window.renderQuranMemoView = function() {
+  const main = document.getElementById('main-container'); if (!main) return;
+  const d = qmGet();
+  const today = _mlTodayStr();
+  const weekAgo = _mlDaysAgo(6);
+  const thisMonth = _mlMonthStr(0);
+  const prevMonth = _mlMonthStr(-1);
+  const thisYear = _mlYearStr();
+
+  const memorizedWirds = d.wirds.filter(w => w.status === 'تم الحفظ');
+  const inProgWirds = d.wirds.filter(w => w.status === 'قيد الحفظ');
+  const needRevWirds = d.wirds.filter(w => w.status === 'يحتاج مراجعة');
+  const dueReview = d.wirds.filter(w => w.nextReview && w.nextReview <= Date.now());
+  const totalMemAyahs = memorizedWirds.reduce((a, b) => a + b.count, 0);
+  const totalInProgAyahs = inProgWirds.reduce((a, b) => a + b.count, 0);
+  const totalNeedRevAyahs = needRevWirds.reduce((a, b) => a + b.count, 0);
+
+  const navBtn = (id, label) => `<button onclick="qmTab('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${d.tab===id ? 'bg-emerald-600 text-white' : 'bg-zinc-800/70 text-zinc-300 hover:bg-zinc-700'}">${label}</button>`;
+
+  const renderWirdCard = (w, showActions = true) => `
+    <div class="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-700/60 space-y-2">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <div class="font-extrabold text-white text-sm">سورة ${_mlEsc(w.surah)} — الآيات (${w.fromAyah} إلى ${w.toAyah}) • <span class="text-emerald-400">${w.count} آيات</span></div>
+          <div class="text-[11px] text-zinc-400 mt-0.5">البداية: ${w.startDate} • المستهدف: ${w.targetDate} • الحالة: <b class="text-amber-300">${w.status}</b></div>
+          ${w.notes ? `<div class="text-xs text-zinc-300 mt-1">ملاحظة: ${_mlEsc(w.notes)}</div>` : ''}
+        </div>
+        <button onclick="qmDeleteWird('${w.id}')" class="px-2 py-1 rounded-lg bg-rose-600/80 text-white text-[11px]">حذف</button>
+      </div>
+      ${showActions ? `
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="qmAction('${w.id}','memorized')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">تم الحفظ</button>
+        <button onclick="qmAction('${w.id}','reviewed')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">تمت المراجعة</button>
+        <button onclick="qmAction('${w.id}','moretime')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold">أحتاج وقت إضافي</button>
+      </div>` : ''}
+    </div>`;
+
+  let body = '';
+
+  if (d.tab === 'add') {
+    body = `
+      <div class="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3">
+        <h3 class="font-extrabold text-white">➕ إضافة ورد حفظ جديد (من مصحفك)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="qm-surah" placeholder="اسم السورة (مثال: البقرة)" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+          <input id="qm-from" type="number" min="1" value="1" placeholder="من الآية" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+          <input id="qm-to" type="number" min="1" value="5" placeholder="إلى الآية" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="qm-start" type="date" value="${today}" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+          <input id="qm-target" type="date" value="${today}" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+          <select id="qm-status" class="rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white">
+            <option>لم يبدأ</option><option selected>قيد الحفظ</option><option>تم الحفظ</option><option>يحتاج مراجعة</option>
+          </select>
+        </div>
+        <textarea id="qm-notes" rows="2" placeholder="ملاحظات شخصية..." class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"></textarea>
+        <button onclick="qmAddWird()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">💾 تسجيل الورد</button>
+      </div>`;
+  } else if (d.tab === 'today') {
+    const todayWirds = d.wirds.filter(w => w.targetDate === today || w.status === 'قيد الحفظ' || w.status === 'يحتاج مراجعة');
+    body = `
+      <div class="flex justify-between items-center">
+        <div class="text-sm font-bold text-white">أوراد اليوم (${todayWirds.length})</div>
+        <button onclick="qmTab('add')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ إضافة ورد</button>
+      </div>
+      <div class="space-y-2">${todayWirds.length ? todayWirds.map(w => renderWirdCard(w, true)).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">لا توجد أوراد لليوم. اضغط «إضافة ورد» لتسجيل حفظك من المصحف.</div>'}</div>`;
+  } else if (d.tab === 'recite') {
+    body = `
+      <div class="text-xs text-zinc-400">سجّل نتيجة تسميعك لنفسك أو لغيرك لكل ورد:</div>
+      <div class="space-y-2">${d.wirds.length ? d.wirds.map(w => `
+        <div class="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-700/60 space-y-2">
+          <div class="font-bold text-white text-sm">سورة ${_mlEsc(w.surah)} (${w.fromAyah} - ${w.toAyah})</div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="qmRecite('${w.id}','ممتاز')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">ممتاز (أتقنت)</button>
+            <button onclick="qmRecite('${w.id}','جيد')" class="px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold">جيد (أخطاء بسيطة)</button>
+            <button onclick="qmRecite('${w.id}','يحتاج مراجعة')" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold">يحتاج مراجعة</button>
+          </div>
+          ${w.reviewHistory && w.reviewHistory.length ? `<div class="text-[11px] text-zinc-400">آخر تسميع: ${w.reviewHistory[0].result} (${w.reviewHistory[0].date}) • عدد المراجعات: ${w.reviewHistory.length}</div>` : ''}
+        </div>`).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">لا توجد أوراد بعد.</div>'}</div>`;
+  } else if (d.tab === 'review') {
+    body = `
+      <div class="text-xs text-zinc-400">مواعيد المراجعة المتباعدة: بعد يوم • 3 أيام • أسبوع • أسبوعين • شهر</div>
+      <div class="space-y-2">${dueReview.length ? dueReview.map(w => `
+        <div class="p-3.5 rounded-xl bg-zinc-900/70 border border-amber-500/30 space-y-2">
+          <div class="font-bold text-white text-sm">سورة ${_mlEsc(w.surah)} (${w.fromAyah} - ${w.toAyah})</div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="qmRecite('${w.id}','ممتاز')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold">ممتاز</button>
+            <button onclick="qmRecite('${w.id}','جيد')" class="px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold">جيد</button>
+            <button onclick="qmRecite('${w.id}','يحتاج مراجعة')" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold">يحتاج مراجعة</button>
+          </div>
+        </div>`).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">لا توجد أوراد مستحقة للمراجعة حاليًا ✅</div>'}</div>`;
+  } else if (d.tab === 'log') {
+    body = `<div class="space-y-2">${d.wirds.length ? d.wirds.map(w => renderWirdCard(w, false)).join('') : '<div class="p-4 rounded-xl bg-zinc-900/60 text-xs text-zinc-400 text-center">السجل فارغ.</div>'}</div>`;
+  } else if (d.tab === 'week') {
+    const wAyahs = memorizedWirds.filter(w => w.targetDate >= weekAgo).reduce((a,b)=>a+b.count,0);
+    const wDays = d.commitDates.filter(dt => dt >= weekAgo).length;
+    const pct = d.goalWeeklyAyahs ? Math.min(100, Math.round((wAyahs / d.goalWeeklyAyahs) * 100)) : 0;
+    body = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${wAyahs}</div><div class="text-[11px] text-zinc-400">آيات محفوظة</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${wDays}</div><div class="text-[11px] text-zinc-400">أيام الالتزام</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${pct}%</div><div class="text-[11px] text-zinc-400">نسبة الهدف (${d.goalWeeklyAyahs})</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-rose-400">${needRevWirds.length}</div><div class="text-[11px] text-zinc-400">تحتاج مراجعة</div></div>
+    </div>`;
+  } else if (d.tab === 'month') {
+    const mAyahs = memorizedWirds.filter(w => (w.targetDate||'').startsWith(thisMonth)).reduce((a,b)=>a+b.count,0);
+    const pmAyahs = memorizedWirds.filter(w => (w.targetDate||'').startsWith(prevMonth)).reduce((a,b)=>a+b.count,0);
+    const surahsM = new Set(d.wirds.filter(w=>(w.targetDate||'').startsWith(thisMonth)).map(w=>w.surah)).size;
+    body = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${mAyahs}</div><div class="text-[11px] text-zinc-400">آيات الشهر</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${surahsM}</div><div class="text-[11px] text-zinc-400">عدد السور</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${d.commitDates.filter(dt=>dt.startsWith(thisMonth)).length}</div><div class="text-[11px] text-zinc-400">أيام الالتزام</div></div>
+    </div>
+    <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-200">مقارنة بالشهر السابق: ${mAyahs} آية مقابل ${pmAyahs} آية</div>`;
+  } else if (d.tab === 'year') {
+    const yWirds = memorizedWirds.filter(w => (w.targetDate||'').startsWith(thisYear));
+    const ySurahs = Array.from(new Set(yWirds.map(w=>w.surah)));
+    body = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${yWirds.reduce((a,b)=>a+b.count,0)}</div><div class="text-[11px] text-zinc-400">آيات السنة</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${ySurahs.length}</div><div class="text-[11px] text-zinc-400">السور المحفوظ منها</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${d.commitDates.filter(dt=>dt.startsWith(thisYear)).length}</div><div class="text-[11px] text-zinc-400">أيام الالتزام</div></div>
+    </div>
+    <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-300">السور: ${ySurahs.length ? ySurahs.map(_mlEsc).join('، ') : 'لم يُسجل بعد'}</div>`;
+  } else if (d.tab === 'goals') {
+    body = `<div class="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3">
+      <h3 class="font-extrabold text-white">🎯 أهدافك الشخصية وموعد التذكير</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <label class="text-xs text-zinc-300">هدف الآيات اليومي<input id="qm-g-daily" type="number" value="${d.goalDailyAyahs}" class="mt-1 w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"></label>
+        <label class="text-xs text-zinc-300">هدف الآيات الأسبوعي<input id="qm-g-weekly" type="number" value="${d.goalWeeklyAyahs}" class="mt-1 w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"></label>
+        <label class="text-xs text-zinc-300">موعد التذكير اليومي<input id="qm-g-time" type="time" value="${d.reminderTime}" class="mt-1 w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-sm text-white"></label>
+      </div>
+      <button onclick="qmSaveGoals()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">حفظ الأهداف</button>
+    </div>`;
+  } else if (d.tab === 'stats') {
+    body = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-emerald-400">${totalMemAyahs}</div><div class="text-[11px] text-zinc-400">آيات محفوظة</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-amber-400">${totalInProgAyahs}</div><div class="text-[11px] text-zinc-400">قيد الحفظ</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-rose-400">${totalNeedRevAyahs}</div><div class="text-[11px] text-zinc-400">تحتاج مراجعة</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"><div class="text-xl font-black text-blue-400">${memorizedWirds.length}</div><div class="text-[11px] text-zinc-400">الأوراد المكتملة</div></div>
+      <div class="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 col-span-2"><div class="text-xl font-black text-purple-400">${d.commitDates.length}</div><div class="text-[11px] text-zinc-400">إجمالي أيام الالتزام</div></div>
+    </div>`;
+  }
+
+  main.innerHTML = `
+    <div class="space-y-4">
+      <div class="p-5 rounded-2xl bg-gradient-to-l from-emerald-600/25 via-teal-600/20 to-zinc-900 border border-emerald-500/30">
+        <h2 class="text-xl font-extrabold text-white">📖 حفظ القرآن الكريم — Quran Memorization</h2>
+        <p class="text-xs text-zinc-300 mt-1">سجّل حفظك من المصحف وتابع الأوراد والتسميع والمراجعة والتقدم بكل هدوء.</p>
+        <div class="flex flex-wrap gap-1.5 mt-4">
+          ${navBtn('today', 'حفظ اليوم')}
+          ${navBtn('add', '+ ورد جديد')}
+          ${navBtn('recite', 'التسميع')}
+          ${navBtn('review', `المراجعة (${dueReview.length})`)}
+          ${navBtn('log', 'سجل المحفوظات')}
+          ${navBtn('week', 'الأسبوع')}
+          ${navBtn('month', 'الشهر')}
+          ${navBtn('year', 'السنة')}
+          ${navBtn('goals', 'الأهداف')}
+          ${navBtn('stats', 'الإحصائيات')}
+        </div>
+      </div>
+      ${body}
+    </div>`;
+  if (window.lucide) lucide.createIcons();
+};
 </script>
 
 </body>

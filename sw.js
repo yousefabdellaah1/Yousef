@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-life-youssef-v7';
+const CACHE_NAME = 'my-life-youssef-v8';
 const LOCAL_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const CDN_ASSETS = [
   'https://cdn.tailwindcss.com/3.4.17',
